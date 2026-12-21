@@ -1,6 +1,6 @@
 {
-  "name": "voiceCraft — Speaking Coach",
-  "short_name": "voiceCraft",
+  "name": "VoiceCraft — Speaking Coach",
+  "short_name": "VoiceCraft",
   "description": "Multilingual speaking, pronunciation, and fluency coach.",
   "start_url": "./index.html",
   "display": "standalone",

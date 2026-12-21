@@ -1,8 +1,8 @@
-# Contributing to voiceCraft
+# Contributing to VoiceCraft
 
 ## Development
 
-voiceCraft is a zero-build static PWA. Open `index.html` through a local HTTP server.
+VoiceCraft is a zero-build static PWA. Open `index.html` through a local HTTP server.
 
 ```powershell
 python -m http.server 8080
