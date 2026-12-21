@@ -1,11 +1,61 @@
 (() => {
-  const STORAGE_KEY = "voicecraft_state_v1";
+  const locale = localStorage.getItem("voicecraft_locale") || "en-US";
+  const language = new Intl.Locale(locale).language;
+  const suffix = locale === "en-US" ? "" : ":" + locale;
+  const names = new Intl.DisplayNames(["en"], { type: "language" });
+  const languageName = names.of(locale);
+  const starters = window.VOICECRAFT_STARTERS;
+  const segmenter = Intl.Segmenter && new Intl.Segmenter(locale, {granularity: "word"});
+
+  function segments(text) {
+    if (segmenter) return Array.from(segmenter.segment(text));
+    return Array.from(text.matchAll(/[\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}]+/gu),
+      ([segment]) => ({segment, isWordLike: /[\p{L}\p{N}]/u.test(segment)}));
+  }
+
+  function curriculum() {
+    if (locale === "en-US") return window.VOICECRAFT_DATA;
+    const phrases = starters[language] || [];
+    const goals = ["Greeting", "Meeting someone", "Asking someone to repeat", "Finding your way", "Ordering a drink", "Saying thanks"];
+    const categories = [];
+    for (const [index, title] of ["First conversations", "Out and about"].entries()) {
+      const start = index * 3;
+      const lessons = phrases.slice(start, start + 3).map((phrase, i) => ({
+        id: "intro-" + (start + i), phrase, focus: goals[start + i],
+        tip: (language === "en" ? "" : starters.en[start + i] + " · ") +
+          "Listen once, then repeat the phrase at the same pace.",
+        syllables: normalizeWords(phrase)
+      }));
+      if (lessons.length) categories.push({
+        title, badge: "Starter", subtitle: lessons[0].phrase, lessons
+      });
+    }
+    if (state.customLessons.length) {
+      categories.push({
+        title: "My phrases", badge: "Personal", subtitle: "Practice your saved words and sentences",
+        lessons: state.customLessons.map(item => ({
+          ...item, focus: "Personal practice", syllables: normalizeWords(item.phrase),
+          tip: item.tip || "Repeat slowly, then say the whole phrase naturally."
+        }))
+      });
+    }
+    return {
+      categories,
+      shadowingPassages: categories.map(cat => ({
+        title: cat.title, level: languageName,
+        text: cat.lessons.slice(0, 3).map(item => item.phrase).join(" ")
+      })),
+      freeSpeakPrompts: ["Introduce yourself to a new neighbor.", "Describe a meal you enjoyed recently.", "Ask for directions to a train station."]
+    };
+  }
+
+  const STORAGE_KEY = "voicecraft_state_v1" + suffix;
   const AI_CONFIG_STORAGE = "voicecraft_ai_config";
   const THEME_STORAGE = "voicecraft_theme";
-  const VOICE_STORAGE = "voicecraft_voice";
+  const VOICE_STORAGE = "voicecraft_voice" + suffix;
   const VOICE_FILTER_STORAGE = "voicecraft_voice_filter";
   const DAILY_GOAL = 5;
-  const DATA = window.VOICECRAFT_DATA;
+  let DATA;
   const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 
   // --- Persistent State ---
@@ -24,7 +74,7 @@
           parsed.dailyCount = 0;
         }
         return {
-          micLang: "en-US",
+          micLang: locale,
           streak: 0,
           lastPracticeDate: null,
           dailyCount: 0,
@@ -37,7 +87,7 @@
       }
     } catch (_) {}
     return {
-      micLang: "en-US",
+      micLang: locale,
       streak: 0,
       lastPracticeDate: null,
       dailyCount: 0,
@@ -48,6 +98,7 @@
   }
 
   let state = loadState();
+  DATA = curriculum();
 
   function saveState() {
     try {
@@ -84,20 +135,219 @@
   // --- DOM Helpers ---
   const $ = (id) => document.getElementById(id);
 
-  function getAmericanVoices() {
-    if (!("speechSynthesis" in window)) return [];
-    const voices = window.speechSynthesis.getVoices();
-    const usVoices = voices.filter((voice) =>
-      /^en[-_]US/i.test(voice.lang) || /United States|US English/i.test(voice.name)
-    );
-    return usVoices.length ? usVoices : voices.filter((voice) => /^en/i.test(voice.lang));
+  const knownLocales = "en-US en-GB en-AU en-CA en-IN es-ES es-MX fr-FR fr-CA de-DE it-IT pt-BR pt-PT hi-IN te-IN ta-IN kn-IN ml-IN mr-IN bn-IN gu-IN ur-PK ar-SA ja-JP ko-KR zh-CN ru-RU nl-NL tr-TR id-ID vi-VN pl-PL".split(" ");
+  function languageOptions() {
+    const options = new Set([...knownLocales, locale]);
+    for (const voice of window.speechSynthesis?.getVoices() || []) {
+      try { options.add(new Intl.Locale(voice.lang.replaceAll("_", "-")).baseName); } catch {}
+    }
+    const sorted = Array.from(options).sort((a,b) => names.of(a).localeCompare(names.of(b)));
+    $("languageSelect").replaceChildren(...sorted.map(code => new Option(names.of(code), code)), new Option("Other language code…", ""));
+    $("languageSelect").value = locale;
   }
 
+  function draftLocale() {
+    try {
+      const tag = new Intl.Locale($("languageSelect").value || $("languageCode").value.trim());
+      return tag.language && tag.language !== "und" ? tag.baseName : "";
+    } catch { return ""; }
+  }
+
+  function describeVoice(code) {
+    const voices = languageVoices(code);
+    const exact = voices.some(v => v.lang.replaceAll("_","-").toLowerCase() === code.toLowerCase());
+    $("voiceInfo").textContent = exact ? "Reading voice available on this device." :
+      voices.length ? "A reading voice is available in another regional accent." :
+      "No matching voice detected. Add a reading voice in your device’s speech settings for playback.";
+  }
+
+  const packOptions = code => ({langs: [code], processLocally: true});
+  let packVersion = 0;
+  const whisperLanguages = new Set(("en zh de es ru ko fr ja pt tr pl ca nl ar sv it id hi fi vi he uk el ms cs ro da hu ta no th ur hr bg lt la mi ml cy sk te fa lv bn sr az sl kn et mk br eu is hy ne mn bs kk sq sw gl mr pa si km sn yo so af oc ka be tg sd gu am yi lo uz fo ht ps tk nn mt sa lb my bo tl mg as tt haw ln ha ba jw su").split(" "));
+  let speechWorker;
+  let speechBusy = false;
+  let whisperReady = false;
+  const useWhisper = () => localStorage.getItem("voicecraft_local:" + locale) === "whisper";
+
+  function runWhisper(audio) {
+    if (speechBusy) return Promise.reject(new Error("Speech model busy"));
+    return new Promise((resolve, reject) => {
+      speechWorker ||= new Worker("speech-worker.js?v=1", {type: "module"});
+      speechBusy = true;
+      const finish = (error, result) => {
+        clearTimeout(timer);
+        speechBusy = false;
+        if (error) {
+          speechWorker.terminate();
+          speechWorker = null;
+          whisperReady = false;
+          reject(new Error(error));
+        } else {
+          whisperReady = true;
+          resolve(result);
+        }
+      };
+      const timer = setTimeout(() => finish("Model timed out"), 180000);
+      speechWorker.onerror = () => finish("Model failed to load");
+      speechWorker.onmessage = ({data}) => {
+        if (data.progress) {
+          $("whisperInfo").textContent = "Loading model · " + data.progress + " MB";
+          return;
+        }
+        finish(data.error, data.text);
+      };
+      speechWorker.postMessage({audio, language}, audio ? [audio.buffer] : []);
+    });
+  }
+
+  async function transcribeRecording(blob) {
+    const decoder = new OfflineAudioContext(1, 1, 16000);
+    const decoded = await decoder.decodeAudioData(await blob.arrayBuffer());
+    return runWhisper(decoded.getChannelData(0).slice());
+  }
+
+  function showWhisper(code) {
+    const supported = code && whisperLanguages.has(new Intl.Locale(code).language) &&
+      window.Worker && window.OfflineAudioContext && window.WebAssembly && window.caches;
+    $("whisperPanel").classList.toggle("hidden", !supported);
+    const selected = localStorage.getItem("voicecraft_local:" + code) === "whisper";
+    $("useWhisper").checked = selected;
+    $("whisperOption").classList.toggle("hidden", !whisperReady && !selected);
+    $("downloadWhisper").classList.toggle("hidden", whisperReady || selected);
+    $("whisperInfo").textContent = whisperReady || selected
+      ? "Runs on your device. Model files may download again if the browser clears its cache."
+      : "About 41 MB of weights plus runtime files from Hugging Face and jsDelivr. Saved in browser cache. Works across languages.";
+  }
+
+  $("downloadWhisper").onclick = async () => {
+    $("downloadWhisper").disabled = true;
+    $("useLanguage").disabled = true;
+    $("languageSelect").disabled = $("languageCode").disabled = true;
+    $("whisperInfo").textContent = "Loading multilingual model…";
+    try {
+      await runWhisper();
+      showWhisper(draftLocale());
+      $("useWhisper").checked = true;
+      $("localSpeech").checked = false;
+    } catch {
+      $("whisperInfo").textContent = "Download failed. Check your connection and available storage, then retry.";
+    } finally {
+      $("downloadWhisper").disabled = $("useLanguage").disabled = false;
+      $("languageSelect").disabled = $("languageCode").disabled = false;
+    }
+  };
+  $("useWhisper").onchange = () => {
+    if ($("useWhisper").checked) $("localSpeech").checked = false;
+  };
+  $("localSpeech").onchange = () => {
+    if ($("localSpeech").checked) $("useWhisper").checked = false;
+  };
+
+  async function inspectPack(installed = false) {
+    const version = ++packVersion;
+    const code = draftLocale();
+    $("languageCode").classList.toggle("hidden", !!$("languageSelect").value);
+    showWhisper(code);
+    $("useLanguage").disabled = !code || speechBusy;
+    $("downloadPack").classList.add("hidden");
+    $("downloadPack").disabled = false;
+    $("localOption").classList.add("hidden");
+    $("localSpeech").checked = false;
+    $("packInfo").textContent = "";
+    $("voiceInfo").textContent = "";
+    const info = $("lessonInfo");
+    if (!code) {
+      info.textContent = "Enter a valid language tag, such as sw-KE.";
+      return;
+    }
+    describeVoice(code);
+    info.textContent = code === "en-US" ? "Full American English pronunciation course." :
+      starters[new Intl.Locale(code).language] ? "Includes six starter phrases. Create more with AI or My List." :
+      names.of(code) + " · Add phrases in My List or generate a lesson with AI.";
+    const status = $("packInfo");
+    if (!SpeechRecognitionAPI?.available || !SpeechRecognitionAPI?.install) {
+      status.textContent = SpeechRecognitionAPI ? "This browser doesn’t offer model downloads. Try browser recognition or rate yourself." :
+        "Recognition is unavailable here. Record, play back and rate yourself.";
+      return;
+    }
+    status.textContent = "Checking speech model…";
+    try {
+      const result = await SpeechRecognitionAPI.available(packOptions(code));
+      if (version !== packVersion) return;
+      if (result === "available") {
+        status.textContent = "Speech model installed.";
+        $("localOption").classList.remove("hidden");
+        if (installed) $("useWhisper").checked = false;
+        $("localSpeech").checked = !$("useWhisper").checked && (installed || localStorage.getItem("voicecraft_local:" + code) !== "off");
+      } else if (result === "downloadable") {
+        status.textContent = "Available to download for local transcription.";
+        $("downloadPack").classList.remove("hidden");
+      } else if (result === "downloading") {
+        status.textContent = "Downloading…";
+        setTimeout(() => {
+          if (version === packVersion && $("languageDialog").open) inspectPack(true);
+        }, 2500);
+      } else {
+        status.textContent = "No local model for this language here. Try browser recognition or self-rating.";
+      }
+    } catch {
+      if (version === packVersion) status.textContent = "Couldn’t check local models. You can still practice.";
+    }
+  }
+
+  $("languageName").textContent = languageName;
+  $("languageBtn").addEventListener("click", () => {
+    if (isRecording || speechBusy) return alert("Finish recording or loading the speech model before changing languages.");
+    languageOptions();
+    $("languageCode").value = "";
+    $("languageDialog").showModal();
+    inspectPack();
+  });
+  $("closeLanguage").onclick = () => $("languageDialog").close();
+  $("languageDialog").onclose = () => ++packVersion;
+  $("languageSelect").onchange = $("languageCode").oninput = () => inspectPack();
+  $("downloadPack").onclick = async () => {
+    const version = packVersion;
+    $("downloadPack").disabled = true;
+    $("packInfo").textContent = "Downloading speech model…";
+    try {
+      const ok = await SpeechRecognitionAPI.install(packOptions(draftLocale()));
+      if (!ok) throw new Error();
+      if (version === packVersion) await inspectPack(true);
+    } catch {
+      if (version !== packVersion) return;
+      $("packInfo").textContent = "Installation didn’t finish. Retry or continue without a download.";
+      $("downloadPack").disabled = false;
+    }
+  };
+  $("useLanguage").onclick = () => {
+    const code = draftLocale();
+    if (!code) return;
+    localStorage.setItem("voicecraft_local:" + code, $("useWhisper").checked ? "whisper" : $("localSpeech").checked ? "on" : "off");
+    $("languageDialog").close();
+    if (code === locale) return;
+    localStorage.setItem("voicecraft_locale", code);
+    window.speechSynthesis?.cancel();
+    window.location.reload();
+  };
+
+  function createRecognition() {
+    const engine = new SpeechRecognitionAPI();
+    engine.lang = locale;
+    if (localStorage.getItem("voicecraft_local:" + locale) === "on") engine.processLocally = true;
+    return engine;
+  }
+
+  function languageVoices(code = locale) {
+    const voices = window.speechSynthesis?.getVoices() || [];
+    const exact = voices.filter(v => v.lang.replaceAll("_","-").toLowerCase() === code.toLowerCase());
+    return exact.length ? exact : voices.filter(v => v.lang.split(/[-_]/)[0].toLowerCase() === code.split("-")[0]);
+  }
   function friendlyVoiceName(voice) {
     return voice.name
       .replace(/Microsoft|Google|Apple|Natural|Online|Desktop/g, "")
       .replace(/\s+/g, " ")
-      .trim() || "English Voice";
+      .trim() || languageName;
   }
 
   function getVoiceGender(voice) {
@@ -112,7 +362,7 @@
   }
 
   function getSelectedVoice() {
-    const voices = getAmericanVoices();
+    const voices = languageVoices();
     const savedName = localStorage.getItem(VOICE_STORAGE);
     return voices.find((voice) => voice.name === savedName) ||
       voices.find((voice) => /Samantha|Jenny|Aria|Ava|Natural|Google US/i.test(voice.name)) ||
@@ -121,7 +371,7 @@
   }
 
   function populateVoicePicker() {
-    const voices = getAmericanVoices();
+    const voices = languageVoices();
     const select = $("voiceSelect");
     const selected = getSelectedVoice();
     const filter = localStorage.getItem(VOICE_FILTER_STORAGE) || "all";
@@ -155,7 +405,7 @@
       select.value = selected.name;
       $("currentVoiceName").textContent = friendlyVoiceName(selected);
     } else {
-      $("currentVoiceName").textContent = "Automatic device voice";
+      $("currentVoiceName").textContent = "No matching voice detected";
     }
   }
 
@@ -166,7 +416,7 @@
 
   function cycleNextVoice() {
     const filter = localStorage.getItem(VOICE_FILTER_STORAGE) || "all";
-    const available = getAmericanVoices();
+    const available = languageVoices();
     const voices = filter === "all"
       ? available
       : available.filter((voice) => getVoiceGender(voice) === filter);
@@ -179,7 +429,7 @@
     const next = voices[(currentIndex + 1) % voices.length];
     localStorage.setItem(VOICE_STORAGE, next.name);
     populateVoicePicker();
-    speakText("This is a clear American English voice.", 0.92);
+    speakText(DATA.categories[0]?.lessons[0]?.phrase || languageName, 0.92);
   }
 
   $("closeVoicePickerBtn").addEventListener("click", () => {
@@ -195,18 +445,21 @@
       localStorage.setItem(VOICE_FILTER_STORAGE, filter);
       populateVoicePicker();
       const selected = getSelectedVoice();
-      if (selected) speakText("This is a clear American English voice.", 0.92);
+      if (selected) speakText(DATA.categories[0]?.lessons[0]?.phrase || languageName, 0.92);
     });
   });
 
   $("voiceSelect").addEventListener("change", () => {
     localStorage.setItem(VOICE_STORAGE, $("voiceSelect").value);
     populateVoicePicker();
-    speakText("This is a clear American English voice.", 0.92);
+    speakText(DATA.categories[0]?.lessons[0]?.phrase || languageName, 0.92);
   });
 
   if ("speechSynthesis" in window) {
-    window.speechSynthesis.onvoiceschanged = populateVoicePicker;
+    window.speechSynthesis.onvoiceschanged = () => {
+      populateVoicePicker();
+      if ($("languageDialog").open && draftLocale()) describeVoice(draftLocale());
+    };
   }
 
   function applyTheme(theme) {
@@ -506,12 +759,17 @@
       btn.classList.add("active");
       document.querySelectorAll(".tab-view").forEach((v) => v.classList.remove("active"));
       $(`tab-${tab}`).classList.add("active");
+      if (tab === "practice" && $("coachView").classList.contains("hidden")) renderCategories();
+      if (tab === "fluency") {
+        DATA = curriculum();
+        renderShadowing();
+      }
       if (tab === "progress") renderProgress();
       if (tab === "custom") renderCustomList();
     });
   });
 
-  // --- Speech Synthesis (Always American English en-US) ---
+  // --- Speech Synthesis (Selected practice language) ---
   function speakText(text, rate = 1.0) {
     if (!("speechSynthesis" in window)) {
       alert("Text-to-speech is not supported in this browser.");
@@ -519,7 +777,7 @@
     }
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = "en-US";
+    utter.lang = locale;
     utter.rate = rate;
 
     const selected = getSelectedVoice();
@@ -538,8 +796,8 @@
     $("buildStatus").textContent = "Writing three practice phrases…";
     try {
       const text = await askAIText(
-        'Write three short, natural American English sentences for this situation: ' + JSON.stringify(topic) +
-        '. Return only a JSON array of three objects with string fields phrase, focus (sound or rhythm), tip (specific mouth or stress instruction).'
+        'Write three short, natural sentences in ' + languageName + ' (' + locale + ') for this situation: ' + JSON.stringify(topic) +
+        '. Return only a JSON array of three objects with string fields phrase in the requested language, focus in English (sound or rhythm), tip (English meaning and specific mouth or stress instruction).'
       );
       const rows = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/gi, ""));
       if (!Array.isArray(rows) || rows.length !== 3 ||
@@ -548,9 +806,13 @@
       }
       const id = Date.now();
       const lessons = rows.map(({phrase, focus, tip}, index) => ({
-        id: "scenario-" + id + "-" + index, phrase, focus, tip, ipa: "", syllables: phrase.split(/\s+/)
+        id: "scenario-" + id + "-" + index, phrase, focus, tip, ipa: "", syllables: normalizeWords(phrase)
       }));
-      $("buildStatus").textContent = "Lesson ready. Choose Create for a fresh set.";
+      if (locale !== "en-US") {
+        state.customLessons.unshift(...lessons.filter(row => !state.customLessons.some(item => item.phrase === row.phrase)));
+        saveState();
+      }
+      $("buildStatus").textContent = locale === "en-US" ? "Lesson ready. Choose Create for a fresh set." : "Practice phrases saved in My List.";
       document.querySelector('[data-tab="practice"]').click();
       openCategory({badge: "AI lesson", title: topic, lessons});
     } catch {
@@ -562,6 +824,7 @@
 
   function renderCategories() {
     if (state.lastPracticeDate !== todayStr()) state.dailyCount = 0;
+    DATA = curriculum();
     const pool = DATA.categories.flatMap(cat => cat.lessons);
     const recent = state.history.map(item => item.lessonId);
     // Revisit unfinished lessons first, rotating away from the most recent attempts.
@@ -570,9 +833,11 @@
     const remaining = DAILY_GOAL - state.dailyCount;
     const lessons = pool.sort((a,b) => priority(a) - priority(b)).slice(0, remaining > 0 ? remaining : DAILY_GOAL);
     $("dailyTitle").textContent = remaining <= 0 ? "Daily goal reached" : state.dailyCount ? "Keep going" : "Today’s practice";
-    $("dailyFocus").textContent = "Up next · " + lessons[0].focus;
+    $("dailyFocus").textContent = lessons.length ? "Up next · " + lessons[0].focus :
+      "Add a phrase in " + languageName + " or create an AI lesson below.";
     $("startDaily").textContent = (remaining <= 0 ? "Extra practice" : state.dailyCount ? "Continue practice" : "Start practice") + " →";
-    $("startDaily").onclick = () => openCategory({title:"Daily practice", badge:"Daily practice", lessons});
+    if (!lessons.length) $("startDaily").textContent = "Add a phrase →";
+    $("startDaily").onclick = () => !lessons.length ? document.querySelector('[data-tab="custom"]').click() : openCategory({title:"Daily practice", badge:"Daily practice", lessons});
     const masteredCount = Object.values(state.scores).filter((s) => s >= 85).length;
     $("totalMasteredLabel").textContent = `${masteredCount} mastered`;
     $("streakCount").textContent = state.streak;
@@ -621,7 +886,7 @@
       phrase: customItem.phrase,
       ipa: "",
       focus: "Personal practice item",
-      syllables: customItem.phrase.split(/\s+/),
+      syllables: normalizeWords(customItem.phrase),
       tip: customItem.tip || "Speak clearly, pause naturally between words, and listen back to your recording."
     }];
     activeLessonIndex = 0;
@@ -642,6 +907,7 @@
   }
 
   function returnToPreviousScreen() {
+    if ($("languageDialog").open) return $("languageDialog").close();
     if (!$("voicePicker").classList.contains("hidden")) {
       $("voicePicker").classList.add("hidden");
       return;
@@ -710,13 +976,11 @@
     $("coachFocus").textContent = lesson.focus;
     const coachPhrase = $("coachPhrase");
     coachPhrase.innerHTML = "";
-    lesson.phrase.split(/(\s+)/).forEach((part) => {
-      if (/^\s+$/.test(part)) {
-        coachPhrase.appendChild(document.createTextNode(part));
-        return;
-      }
-      const word = part.replace(/[^a-zA-Z0-9'-]/g, "");
-      if (!word) {
+    coachPhrase.lang = locale;
+    coachPhrase.dir = "auto";
+    segments(lesson.phrase).forEach(({segment: part, isWordLike}) => {
+      const word = part;
+      if (!isWordLike) {
         coachPhrase.appendChild(document.createTextNode(part));
         return;
       }
@@ -730,8 +994,6 @@
         speakText(word, 0.72);
       });
       coachPhrase.appendChild(button);
-      const punctuation = part.slice(word.length);
-      if (punctuation) coachPhrase.appendChild(document.createTextNode(punctuation));
     });
     $("coachIpa").textContent = lesson.ipa || "";
     $("coachIpa").classList.toggle("hidden", !lesson.ipa);
@@ -806,9 +1068,9 @@
 
     try {
       const text = await askAIText(
-        `Create 4 natural, short American English practice phrases for this accent focus: "${lesson.focus}". ` +
+        `Create 4 natural, short ${languageName} practice phrases for this accent focus: "${lesson.focus}". ` +
         `Return ONLY a JSON array of objects: [{"phrase":"...","why":"..."}]. ` +
-        `Make the phrases useful for Indian English speakers and use everyday vocabulary.`
+        `Use everyday vocabulary and explain pronunciation in English.`
       );
       const cleaned = text.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
       let phrases = [];
@@ -838,12 +1100,8 @@
 
   // --- Text Normalization & Pronunciation Scoring ---
   function normalizeWords(str) {
-    return str
-      .toLowerCase()
-      .replace(/[^a-z0-9'\s]/g, " ")
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean);
+    return segments(str.normalize("NFC").toLocaleLowerCase(locale).replaceAll("’", "'"))
+      .filter(item => item.isWordLike).map(item => item.segment);
   }
 
   function similarity(a, b) {
@@ -942,6 +1200,7 @@
   }
 
   async function startRecording(mode) {
+    if (speechBusy) return;
     if (isRecording) {
       stopActiveRecording();
       return;
@@ -987,12 +1246,32 @@
       mediaRecorder.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) audioChunks.push(e.data);
       };
-      mediaRecorder.onstop = () => {
+      const capturedLesson = activeLessons[activeLessonIndex];
+      mediaRecorder.onstop = async () => {
         const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || "audio/webm" });
         if (userAudioUrls[mode]) URL.revokeObjectURL(userAudioUrls[mode]);
         userAudioUrls[mode] = URL.createObjectURL(blob);
         userAudioBlobs[mode] = blob;
-        onRecordingFinished(mode);
+        const elapsed = Math.max(1, (Date.now() - recStartTime) / 1000);
+        let failed = false;
+        if (useWhisper()) {
+          const buttons = ["recordBtn","freeRecordBtn","shadowRecordBtn","nextLessonBtn","prevLessonBtn"];
+          buttons.forEach(id => $(id).disabled = true);
+          try {
+            latestTranscript = await transcribeRecording(blob);
+          } catch {
+            failed = true;
+            latestTranscript = "";
+          } finally {
+            buttons.forEach(id => $(id).disabled = false);
+          }
+        }
+        if (mode === "coach" && (capturedLesson !== activeLessons[activeLessonIndex] || $("coachView").classList.contains("hidden"))) return;
+        onRecordingFinished(mode, elapsed);
+        if (failed) {
+          const status = {coach:"recordingStatus", free:"freeStatus", shadow:"shadowStatus"};
+          $(status[mode]).textContent = "Whisper unavailable. Play back your recording or change speech settings.";
+        }
       };
       mediaRecorder.start();
     } catch (_) {
@@ -1000,10 +1279,9 @@
     }
 
     // SpeechRecognition for transcription
-    if (SpeechRecognitionAPI) {
+    if (SpeechRecognitionAPI && !useWhisper()) {
       try {
-        recognition = new SpeechRecognitionAPI();
-        recognition.lang = "en-US";
+        recognition = createRecognition();
         recognition.interimResults = true;
         recognition.continuous = mode !== "coach";
 
@@ -1072,8 +1350,7 @@
     }
   }
 
-  function onRecordingFinished(mode) {
-    const durationSec = Math.max(1, (Date.now() - recStartTime) / 1000);
+  function onRecordingFinished(mode, durationSec = Math.max(1, (Date.now() - recStartTime) / 1000)) {
 
     if (mode === "coach") {
       const lesson = activeLessons[activeLessonIndex];
@@ -1196,27 +1473,27 @@
       const base64Audio = audioEnabled ? await blobToBase64(audioBlob) : null;
       const cleanMime = (audioBlob.type || "audio/webm").split(";")[0];
 
-      const prompt = !audioEnabled ? `Coach American English pronunciation using text only.
+      const prompt = !audioEnabled ? `Coach ${languageName} pronunciation using text only.
 Target: ${lesson.phrase}. Focus: ${lesson.focus}. Transcript: ${transcriptHint || "unavailable"}.
 Never claim to hear audio or score pronunciation. Return only JSON with a nextTip string
 and corrections array of {word, sound, issue, fix} for potential challenges.` :
-      `You are an expert American English pronunciation coach.
+      `You are an expert ${languageName} pronunciation coach.
 Listen carefully to the attached audio recording where the user is trying to say:
 "${lesson.phrase}"
 Focus area: ${lesson.focus}
 ${transcriptHint ? `Speech-to-text heard: "${transcriptHint}"` : ""}
 
-Evaluate their actual pronunciation acoustically (Flap T vs retroflex T, V vs W separation, American bunched R vs tapped/dropped R, TH airflow vs dental stop, vowel glides /oʊ/ & /eɪ/, open /ɑː/, and word stress/schwa).
+Evaluate clarity, pronunciation and rhythm in ${languageName} (${locale}). Respect dialect variation. Explain in English.
 Respond ONLY with valid JSON matching this schema:
 {
-  "score": <integer 0-100 for American accent accuracy>,
+  "score": <integer 0-100 for intelligibility>,
   "strength": "<1 short sentence praising what sounded good>",
   "corrections": [
     {
       "word": "<specific word from phrase>",
-      "sound": "<e.g. Flap T, V vs W, American R, TH Airflow, Vowel Glide, Stress>",
-      "issue": "<what they pronounced or Indian habit heard>",
-      "fix": "<exact mouth/tongue instruction to sound American>"
+      "sound": "<target sound or rhythm>",
+      "issue": "<what you heard>",
+      "fix": "<exact mouth/tongue instruction for clearer speech>"
     }
   ],
   "nextTip": "<1 concise actionable tip for their next attempt>"
@@ -1495,6 +1772,12 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
   });
 
   function renderShadowing() {
+    $("modeShadowBtn").disabled = !DATA.shadowingPassages.length;
+    if (!DATA.shadowingPassages.length) {
+      $("modeFreeBtn").click();
+      return;
+    }
+    if (!DATA.shadowingPassages[activePassageIndex]) activePassageIndex = 0;
     const sel = $("passageSelector");
     sel.innerHTML = "";
     DATA.shadowingPassages.forEach((p, idx) => {
@@ -1516,7 +1799,7 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
 
     const cur = DATA.shadowingPassages[activePassageIndex];
     $("passageLevel").textContent = cur.level;
-    $("passageTargetWpm").textContent = `Target: ${cur.targetWpm} WPM`;
+    $("passageTargetWpm").textContent = cur.targetWpm ? `Target: ${cur.targetWpm} WPM` : "Repeat at your own pace";
     $("passageTitle").textContent = cur.title;
     $("passageText").textContent = cur.text;
   }
@@ -1583,7 +1866,7 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
 
     try {
       const response = await askAIText(
-        `You are a friendly American English pronunciation coach. Help the user practice: "${value}". ` +
+        `You are a friendly ${languageName} pronunciation coach. Help the user practice: "${value}". ` +
         `Give 1 short model sentence, 2 or 3 mouth/rhythm tips, and one suggested next attempt.`
       );
       const pending = $("liveAiMessages").lastElementChild;
@@ -1602,12 +1885,16 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
   });
 
   $("liveAiMicBtn").addEventListener("click", () => {
+    if (useWhisper()) {
+      appendLiveAiMessage("ai", "Whisper is enabled for practice recordings. Type your coaching question here.");
+      $("liveAiInput").focus();
+      return;
+    }
     if (!SpeechRecognitionAPI) {
       appendLiveAiMessage("ai", "Live microphone recognition is not supported in this browser.");
       return;
     }
-    const recognition = new SpeechRecognitionAPI();
-    recognition.lang = "en-US";
+    const recognition = createRecognition();
     recognition.interimResults = false;
     recognition.onresult = (event) => {
       sendLiveAiMessage(event.results[0][0].transcript);
@@ -1706,7 +1993,7 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
   }
 
   $("resetProgressBtn").addEventListener("click", () => {
-    if (confirm("Reset all streaks, scores, and history?")) {
+    if (confirm("Reset streaks, scores and history for " + languageName + "?")) {
       state = {
         micLang: state.micLang,
         streak: 0,
@@ -1723,6 +2010,14 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
   });
 
   // --- Init ---
+  for (const id of ["passageText","customPhraseInput","freeTranscript","missedWordPhraseInput","correctionWord"]) {
+    $(id).dir = "auto";
+    $(id).lang = locale;
+  }
+  if (language !== "en") {
+    $("freeFillers").closest(".metric-box").classList.add("hidden");
+    $("liveAiInput").placeholder = "Ask about a word in " + languageName;
+  }
   updateAiStatusUI();
   renderCategories();
   renderShadowing();

@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#0b1020" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>VoiceCraft — Spoken English Coach</title>
+  <title>VoiceCraft — Speaking Coach</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=models-3" />
+  <link rel="stylesheet" href="styles.css?v=languages-1" />
 </head>
 <body>
   <svg aria-hidden="true" width="0" height="0" style="position:absolute">
@@ -78,6 +78,35 @@
 
     <!-- Main Content Area -->
     <main class="main-content">
+      <button id="languageBtn" aria-haspopup="dialog">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg>
+        <span id="languageName"></span><span class="language-change">Change ▾</span>
+      </button>
+      <dialog id="languageDialog" aria-labelledby="languageTitle">
+        <div class="modal-header">
+          <h3 id="languageTitle">Practice language</h3>
+          <button id="closeLanguage" class="modal-close" aria-label="Close language settings">✕</button>
+        </div>
+        <label class="modal-label" for="languageSelect">Language &amp; region</label>
+        <select id="languageSelect" class="modal-input"></select>
+        <input id="languageCode" class="modal-input hidden" aria-label="Language code" placeholder="Language code, e.g. sw-KE" maxlength="40" />
+        <p id="lessonInfo" class="provider-help"></p>
+        <div class="speech-pack">
+          <strong>On-device speech recognition</strong>
+          <p class="provider-help" id="packInfo" role="status"></p>
+          <button class="action-btn secondary full-width hidden" id="downloadPack">Download speech model</button>
+          <label id="localOption" class="hidden"><input type="checkbox" id="localSpeech" /> Recognize speech on this device</label>
+          <div id="whisperPanel">
+            <strong>Whisper Tiny · multilingual</strong>
+            <p class="provider-help" id="whisperInfo" role="status"></p>
+            <button class="action-btn secondary full-width" id="downloadWhisper">Download Whisper</button>
+            <label id="whisperOption" class="hidden"><input type="checkbox" id="useWhisper" /> Use Whisper for practice recordings</label>
+          </div>
+        </div>
+        <p id="voiceInfo" class="provider-help"></p>
+        <p class="provider-help">Browser recognition may use an online service. AI coaching is separate and can send recordings to Gemini. Each language keeps its own progress.</p>
+        <button id="useLanguage" class="action-btn primary full-width">Use language</button>
+      </dialog>
       <!-- TAB 1: PRACTICE (Drills & Coach) -->
       <section id="tab-practice" class="tab-view active">
         <!-- Category Selector View -->
@@ -319,7 +348,7 @@
               <button id="newPromptBtn" class="ghost-btn small">↻ New Prompt</button>
             </div>
             <p id="freePromptText" class="target-phrase"></p>
-            <p class="tip-body">Speak naturally for 20–45 seconds. We'll track your pace (WPM) and filler words (um, uh, like, basically).</p>
+            <p class="tip-body">Speak naturally for 20–45 seconds. We’ll estimate your pace from the transcript.</p>
           </div>
 
           <div class="studio-card">
@@ -420,7 +449,7 @@
             Mobile browsers require <strong>HTTPS</strong> (or <code>localhost</code>) for microphone access.
             Add this page to your phone's Home Screen for a full-screen app experience.
           </p>
-          <button id="resetProgressBtn" class="ghost-btn danger">Reset All Progress</button>
+          <button id="resetProgressBtn" class="ghost-btn danger">Reset progress for this language</button>
         </div>
       </section>
     </main>
@@ -489,6 +518,7 @@
   </div>
 
   <script src="data.js"></script>
-  <script src="app.js?v=models-3"></script>
+  <script src="languages.js?v=languages-1"></script>
+  <script src="app.js?v=languages-1"></script>
 </body>
 </html>

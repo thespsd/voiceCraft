@@ -1,7 +1,7 @@
 {
-  "name": "VoiceCraft — Spoken English Coach",
+  "name": "VoiceCraft — Speaking Coach",
   "short_name": "VoiceCraft",
-  "description": "Personal spoken English, pronunciation, and fluency coach.",
+  "description": "Multilingual speaking, pronunciation, and fluency coach.",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0b1020",

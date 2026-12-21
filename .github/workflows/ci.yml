@@ -17,7 +17,10 @@ jobs:
         with:
           node-version: 20
       - name: Validate JavaScript
-        run: node --check app.js
+        run: |
+          node --check app.js
+          node --check languages.js
+          node --check speech-worker.js
       - name: Validate required assets
         run: |
           test -f index.html

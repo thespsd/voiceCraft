@@ -1,0 +1,28 @@
+﻿// Starter phrases follow the same six situations across languages.
+window.VOICECRAFT_STARTERS = {
+  en: ["Good morning, how are you?", "It's lovely to meet you.", "Could you say that again?", "Where is the nearest station?", "Could I have a glass of water?", "Thank you for your help."],
+  es: ["Buenos días, ¿cómo estás?", "Mucho gusto.", "¿Puedes repetirlo, por favor?", "¿Dónde está la estación más cercana?", "¿Me das un vaso de agua, por favor?", "Gracias por tu ayuda."],
+  fr: ["Bonjour, comment allez-vous ?", "Je suis ravi de vous rencontrer.", "Pouvez-vous répéter, s’il vous plaît ?", "Où est la gare la plus proche ?", "Je voudrais un verre d’eau, s’il vous plaît.", "Merci pour votre aide."],
+  de: ["Guten Morgen, wie geht es Ihnen?", "Schön, Sie kennenzulernen.", "Können Sie das bitte wiederholen?", "Wo ist der nächste Bahnhof?", "Könnte ich ein Glas Wasser haben?", "Vielen Dank für Ihre Hilfe."],
+  it: ["Buongiorno, come sta?", "Piacere di conoscerla.", "Può ripetere, per favore?", "Dov’è la stazione più vicina?", "Potrei avere un bicchiere d’acqua?", "Grazie per il suo aiuto."],
+  pt: ["Bom dia, como vai?", "Prazer em conhecer você.", "Pode repetir, por favor?", "Onde fica a estação mais próxima?", "Pode me dar um copo de água?", "Agradeço a sua ajuda."],
+  hi: ["नमस्ते, आप कैसे हैं?", "आपसे मिलकर खुशी हुई।", "क्या आप फिर से कह सकते हैं?", "सबसे नज़दीकी स्टेशन कहाँ है?", "क्या मुझे एक गिलास पानी मिल सकता है?", "आपकी मदद के लिए धन्यवाद।"],
+  te: ["నమస్కారం, ఎలా ఉన్నారు?", "మిమ్మల్ని కలవడం సంతోషంగా ఉంది.", "దయచేసి మళ్లీ చెబుతారా?", "దగ్గరలో ఉన్న స్టేషన్ ఎక్కడ ఉంది?", "నాకు ఒక గ్లాసు నీళ్లు ఇస్తారా?", "మీ సహాయానికి ధన్యవాదాలు."],
+  ta: ["வணக்கம், எப்படி இருக்கிறீர்கள்?", "உங்களைச் சந்தித்ததில் மகிழ்ச்சி.", "மீண்டும் சொல்ல முடியுமா?", "அருகிலுள்ள ரயில் நிலையம் எங்கே?", "ஒரு குவளை தண்ணீர் தர முடியுமா?", "உங்கள் உதவிக்கு நன்றி."],
+  kn: ["ನಮಸ್ಕಾರ, ಹೇಗಿದ್ದೀರಿ?", "ನಿಮ್ಮನ್ನು ಭೇಟಿಯಾಗಿ ಸಂತೋಷವಾಯಿತು.", "ದಯವಿಟ್ಟು ಮತ್ತೊಮ್ಮೆ ಹೇಳುತ್ತೀರಾ?", "ಹತ್ತಿರದ ರೈಲು ನಿಲ್ದಾಣ ಎಲ್ಲಿದೆ?", "ಒಂದು ಲೋಟ ನೀರು ಕೊಡುತ್ತೀರಾ?", "ನಿಮ್ಮ ಸಹಾಯಕ್ಕೆ ಧನ್ಯವಾದಗಳು."],
+  ml: ["നമസ്കാരം, സുഖമാണോ?", "പരിചയപ്പെട്ടതിൽ സന്തോഷം.", "ഒന്നുകൂടി പറയാമോ?", "അടുത്ത റെയിൽവേ സ്റ്റേഷൻ എവിടെയാണ്?", "ഒരു ഗ്ലാസ് വെള്ളം തരാമോ?", "സഹായത്തിന് നന്ദി."],
+  mr: ["नमस्कार, तुम्ही कसे आहात?", "तुम्हाला भेटून आनंद झाला.", "कृपया पुन्हा सांगाल का?", "जवळचे रेल्वे स्टेशन कुठे आहे?", "मला एक ग्लास पाणी मिळेल का?", "तुमच्या मदतीबद्दल धन्यवाद."],
+  bn: ["নমস্কার, কেমন আছেন?", "আপনার সঙ্গে দেখা করে ভালো লাগল।", "দয়া করে আবার বলবেন?", "সবচেয়ে কাছের স্টেশন কোথায়?", "এক গ্লাস পানি পাব কি?", "সাহায্যের জন্য ধন্যবাদ।"],
+  gu: ["નમસ્તે, કેમ છો?", "તમને મળીને આનંદ થયો.", "કૃપા કરીને ફરીથી કહેશો?", "સૌથી નજીકનું સ્ટેશન ક્યાં છે?", "મને એક ગ્લાસ પાણી મળશે?", "તમારી મદદ માટે આભાર."],
+  ur: ["السلام علیکم، آپ کیسے ہیں؟", "آپ سے مل کر خوشی ہوئی۔", "کیا آپ دوبارہ کہہ سکتے ہیں؟", "قریب ترین اسٹیشن کہاں ہے؟", "کیا مجھے ایک گلاس پانی مل سکتا ہے؟", "آپ کی مدد کا شکریہ۔"],
+  ar: ["صباح الخير، كيف حالك؟", "تشرفت بلقائك.", "هل يمكنك أن تكرر ذلك من فضلك؟", "أين أقرب محطة؟", "هل يمكنني الحصول على كوب من الماء؟", "شكراً لمساعدتك."],
+  ja: ["おはようございます。お元気ですか？", "はじめまして。", "もう一度言っていただけますか？", "一番近い駅はどこですか？", "お水を一杯いただけますか？", "手伝ってくれてありがとうございます。"],
+  ko: ["안녕하세요, 잘 지내세요?", "만나서 반갑습니다.", "다시 말씀해 주시겠어요?", "가장 가까운 역이 어디예요?", "물 한 잔 주시겠어요?", "도와주셔서 감사합니다."],
+  zh: ["早上好，你好吗？", "很高兴认识你。", "请再说一遍，好吗？", "最近的车站在哪里？", "可以给我一杯水吗？", "谢谢你的帮助。"],
+  ru: ["Доброе утро, как дела?", "Приятно познакомиться.", "Повторите, пожалуйста.", "Где ближайшая станция?", "Можно стакан воды?", "Спасибо за помощь."],
+  nl: ["Goedemorgen, hoe gaat het?", "Leuk u te ontmoeten.", "Kunt u dat herhalen?", "Waar is het dichtstbijzijnde station?", "Mag ik een glas water?", "Bedankt voor uw hulp."],
+  tr: ["Günaydın, nasılsınız?", "Tanıştığımıza memnun oldum.", "Tekrar eder misiniz?", "En yakın istasyon nerede?", "Bir bardak su alabilir miyim?", "Yardımınız için teşekkür ederim."],
+  id: ["Selamat pagi, apa kabar?", "Senang bertemu dengan Anda.", "Bisa diulangi?", "Di mana stasiun terdekat?", "Boleh saya minta segelas air?", "Terima kasih atas bantuan Anda."],
+  vi: ["Xin chào, bạn khỏe không?", "Rất vui được gặp bạn.", "Bạn có thể nói lại được không?", "Nhà ga gần nhất ở đâu?", "Cho tôi xin một cốc nước được không?", "Cảm ơn bạn đã giúp đỡ."],
+  pl: ["Dzień dobry, jak się masz?", "Miło mi cię poznać.", "Czy możesz powtórzyć?", "Gdzie jest najbliższa stacja?", "Czy mogę prosić o szklankę wody?", "Dziękuję za pomoc."]
+};

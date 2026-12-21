@@ -743,8 +743,8 @@ html, body {
 }
 
 @keyframes pulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.06); }
+  0%, 100% { box-shadow: 0 0 0 4px #ef444444; }
+  50% { box-shadow: 0 0 0 12px #ef444418; }
 }
 
 /* Result Panel */
@@ -1811,3 +1811,35 @@ button:hover { filter: brightness(1.08); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Language and speech setup */
+#languageBtn {
+  width: 100%; display: flex; align-items: center; gap: 10px;
+  padding: 11px 14px; margin: 0 0 14px; cursor: pointer;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  border-radius: 14px; font: inherit; font-weight: 600; font-size: .88rem;
+}
+#languageBtn .icon { color: #8879fb; flex: none; }
+.language-change { margin-left: auto; color: var(--muted); white-space: nowrap; font-size: .8rem; }
+#languageName { text-align: left; overflow-wrap: anywhere; }
+#languageDialog {
+  width: min(430px, calc(100% - 24px)); max-height: calc(100dvh - 32px);
+  background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  border-radius: 22px; padding: 20px; box-shadow: 0 20px 60px #0004;
+}
+#languageDialog::backdrop { background: #080e1cb0; backdrop-filter: blur(4px); }
+#languageDialog .modal-label { color: var(--text); }
+#languageDialog .modal-input { font-size: 16px; }
+#languageDialog .provider-help { margin: 10px 0 14px; }
+#languageCode { margin-top: 8px; }
+.speech-pack { background: var(--bg); border-radius: 14px; padding: 16px; font-size: .9rem; }
+.speech-pack .provider-help:last-of-type { margin-bottom: 6px; }
+#localOption { display: flex; gap: 8px; align-items: center; padding: 6px 0; }
+#localSpeech { width: 18px; height: 18px; accent-color: var(--primary); }
+#whisperPanel { margin-top: 15px; border-top: 1px solid var(--border); padding-top: 15px; }
+#whisperOption { display: flex; align-items: center; gap: 8px; padding-top: 8px; }
+#useWhisper { width: 18px; height: 18px; accent-color: var(--primary); }
+#downloadPack { margin-top: 8px; }
+#languageDialog button:disabled { opacity: .55; }
+#coachPhrase, .phrase-word, .custom-item-text, #passageText { overflow-wrap: anywhere; }
+#coachPhrase:not(:lang(en)) { line-height: 1.7; }
