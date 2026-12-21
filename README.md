@@ -4,7 +4,9 @@
 
 Daily practice rotates through unfinished American English drills. Each transcript match or self-rating counts once toward five daily attempts. Scores and preferences stay in this browser.
 
-AI Setup connects a provider for scenario lessons, pronunciation tips and chat. Gemini also receives recorded audio for separate feedback. Other providers receive text only. Treat generated advice as an estimate.
+Select **AI** and choose a provider and model. Use **Test**, then **Save**. Green indicates a successful reply this session. Gray indicates an unchecked or disconnected model. Opening the app does not send a test request.
+
+VoiceCraft uses your chosen provider for scenario lessons, pronunciation tips and chat. Gemini also receives recorded audio for separate feedback. Other providers receive text only. Treat generated advice as an estimate.
 
 ## Run locally
 

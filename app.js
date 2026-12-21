@@ -232,29 +232,25 @@
   const AI_DEFAULTS = {
     gemini: {
       endpoint: "https://generativelanguage.googleapis.com",
-      model: "gemini-2.5-flash",
-      help: "Gemini supports audio analysis. A valid Gemini API key is required.",
+      help: "Audio + text · Gemini receives recordings for pronunciation feedback.",
       links: [["Get Gemini API key", "https://aistudio.google.com/app/apikey"]]
     },
     openai: {
       endpoint: "https://api.openai.com/v1",
-      model: "gpt-4o-mini",
-      help: "Use a text model with an OpenAI-compatible /chat/completions endpoint.",
+      help: "Text coaching · GPT-6 uses the Responses API. Other models use Chat Completions.",
       links: [
         ["Get OpenAI API key", "https://platform.openai.com/api-keys"],
         ["OpenAI API reference", "https://platform.openai.com/docs/api-reference"]
       ]
     },
-    github: {
-      endpoint: "https://models.inference.ai.azure.com",
-      model: "gpt-4o",
-      help: "Use GitHub Models with a capable multimodal model and a personal access token.",
-      links: [["GitHub Models", "https://github.com/marketplace/models"], ["Create a personal token", "https://github.com/settings/tokens"]]
+    openrouter: {
+      endpoint: "https://openrouter.ai/api/v1",
+      help: "Text coaching · Free picks a free model. Auto may use paid models. Your prompts go through OpenRouter to its selected provider.",
+      links: [["Get OpenRouter API key", "https://openrouter.ai/keys"]]
     },
     ollama: {
       endpoint: "http://localhost:11434",
-      model: "llama3.2",
-      help: "Best for local use: run VoiceCraft on localhost. For this HTTPS site, Ollama needs an HTTPS reachable endpoint and CORS allowed for https://the-spsd.github.io.",
+      help: "Local text coaching · Choose an installed model and allow this site in Ollama.",
       links: [["Get Ollama", "https://ollama.com/download"], ["Ollama models", "https://ollama.com/library"]]
     }
   };
@@ -270,223 +266,235 @@
 
   function isAIConfigured(config = getAIConfig()) {
     if (config.provider === "ollama") return Boolean(config.endpoint && config.model);
-    return Boolean(config.key);
+    return Boolean(AI_DEFAULTS[config.provider] && config.key && config.model && config.endpoint);
+  }
+
+  const AI_MODELS = {
+    gemini: [
+      ["gemini-3.8-flash", "Gemini 3.8 Flash"],
+      ["gemini-3.6-flash", "Gemini 3.6 Flash"],
+      ["gemini-3.5-flash-lite", "Gemini 3.5 Flash Lite"],
+      ["gemini-3.1-flash-lite", "Gemini 3.1 Flash Lite"]
+    ],
+    openai: [
+      ["gpt-6-luna", "GPT-6 Luna"],
+      ["gpt-6.2-sol", "GPT-6.2 Sol"],
+      ["gpt-6.3-astra", "GPT-6.3 Astra"],
+      ["gpt-4.1-mini", "GPT-4.1 mini"],
+      ["gpt-4o-mini", "GPT-4o mini"]
+    ],
+    openrouter: [
+      ["openrouter/free", "Free · automatic selection"],
+      ["openrouter/auto", "Auto · may use paid models"]
+    ],
+    ollama: [
+      ["llama3.2", "Llama 3.2"],
+      ["gemma3", "Gemma 3"],
+      ["qwen3", "Qwen 3"],
+      ["mistral", "Mistral"]
+    ]
+  };
+
+  let verified = null;
+  let testedDraft = null;
+  let draftVersion = 0;
+  const sameConfig = (a, b) => a && b && ["provider","model","endpoint","key"].every(k => a[k] === b[k]);
+
+  function showConnection() {
+    const saved = getAIConfig();
+    const connected = Boolean(navigator.onLine && sameConfig(verified, saved));
+    const label = !navigator.onLine ? "Offline" : connected ? "Connected" :
+      isAIConfigured(saved) ? "Connection unverified" : "Disconnected";
+    const button = $("aiSettingsBtn");
+    button.classList.toggle("active", connected);
+    button.title = "AI settings · " + label + (saved.model ? " · " + saved.model : "");
+    button.setAttribute("aria-label", button.title);
   }
 
   function updateAiStatusUI() {
-    const enabled = isAIConfigured();
-    $("aiStatusLabel").textContent = enabled ? "AI Ready" : "AI Setup";
-    $("aiSettingsBtn").classList.toggle("active", enabled);
-    $("buildStatus").textContent = enabled ? "Get three phrases with speaking tips." : "Connect a provider in AI Setup. Daily practice is free to use.";
+    showConnection();
+    $("buildStatus").textContent = isAIConfigured() ? "Get three phrases with speaking tips." : "Tap AI to connect a model. Daily practice is free.";
+  }
+
+  window.addEventListener("offline", () => {
+    verified = testedDraft = null;
+    showConnection();
+  });
+  window.addEventListener("online", showConnection);
+  window.addEventListener("storage", event => {
+    if (event.key === AI_CONFIG_STORAGE || !event.key) {
+      verified = testedDraft = null;
+      updateAiStatusUI();
+    }
+  });
+
+  function setupMessage(text, kind = "") {
+    $("aiSetupStatus").textContent = text;
+    $("aiSetupStatus").className = "ai-setup-status " + kind;
+  }
+
+  function resetDraft() {
+    draftVersion++;
+    testedDraft = null;
+    setupMessage("");
+    $("testAiBtn").disabled = false;
   }
 
   function updateAIProviderFields() {
+    resetDraft();
     const provider = $("aiProviderSelect").value;
-    document.querySelectorAll(".ai-provider-card").forEach((card) => {
-      const active = card.dataset.provider === provider;
-      card.classList.toggle("active", active);
-      card.setAttribute("aria-checked", active ? "true" : "false");
-    });
     const defaults = AI_DEFAULTS[provider];
     const saved = getAIConfig();
-    const endpoint = saved.provider === provider && saved.endpoint ? saved.endpoint : defaults.endpoint;
-    const model = saved.provider === provider && saved.model ? saved.model : defaults.model;
-    const key = saved.provider === provider ? saved.key : "";
-
-    $("aiEndpointInput").value = endpoint;
-    $("aiModelInput").value = model;
-    $("aiKeyInput").value = key;
+    const current = saved.provider === provider;
+    const model = current && saved.model || AI_MODELS[provider][0][0];
+    const choices = $("modelChoice");
+    choices.replaceChildren(...AI_MODELS[provider].map(([id, name]) => new Option(name, id)),
+      new Option("Custom model…", ""));
+    choices.value = model;
+    $("aiModelInput").value = choices.value ? "" : model;
+    $("aiModelInput").classList.toggle("hidden", Boolean(choices.value));
+    $("aiEndpointInput").value = current && saved.endpoint || defaults.endpoint;
+    $("advancedAI").open = $("aiEndpointInput").value !== defaults.endpoint;
+    $("aiKeyInput").value = current ? saved.key : "";
     $("aiProviderHelp").textContent = defaults.help;
     $("aiKeyLabel").classList.toggle("hidden", provider === "ollama");
     $("aiKeyInput").classList.toggle("hidden", provider === "ollama");
     $("aiKeyLinks").innerHTML = defaults.links.map(([label, url]) =>
-      `<a href="${url}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`
+      '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + label + ' ↗</a>'
     ).join("");
+    if (current && isAIConfigured(saved)) {
+      const connected = sameConfig(verified, saved) && navigator.onLine;
+      setupMessage(connected ? "Connected · " + model : "Saved · Test or use the model to verify.", connected ? "success" : "");
+    }
   }
 
   $("aiSettingsBtn").addEventListener("click", () => {
     const config = getAIConfig();
     $("aiProviderSelect").value = AI_DEFAULTS[config.provider] ? config.provider : "gemini";
     updateAIProviderFields();
+    if (config.provider === "github") setupMessage("GitHub Models has retired. Choose a new provider.", "error");
     $("aiModal").classList.remove("hidden");
+    $("aiProviderSelect").focus();
   });
 
   $("aiProviderSelect").addEventListener("change", updateAIProviderFields);
-  document.querySelectorAll(".ai-provider-card").forEach((card) => {
-    card.addEventListener("click", () => {
-      $("aiProviderSelect").value = card.dataset.provider;
-      updateAIProviderFields();
-    });
+  $("modelChoice").addEventListener("change", () => {
+    resetDraft();
+    const custom = !$("modelChoice").value;
+    $("aiModelInput").classList.toggle("hidden", !custom);
+    if (custom) $("aiModelInput").focus();
   });
-  $("closeAiModalBtn").addEventListener("click", () => $("aiModal").classList.add("hidden"));
-  $("aiModal").addEventListener("click", (event) => {
-    if (event.target === $("aiModal")) $("aiModal").classList.add("hidden");
+  for (const id of ["aiEndpointInput", "aiModelInput", "aiKeyInput"]) {
+    $(id).addEventListener("input", resetDraft);
+  }
+  function closeAI() {
+    resetDraft();
+    $("aiKeyInput").value = "";
+    $("aiModal").classList.add("hidden");
+    $("aiSettingsBtn").focus();
+  }
+  $("closeAiModalBtn").addEventListener("click", closeAI);
+  $("aiModal").addEventListener("click", event => {
+    if (event.target === $("aiModal")) closeAI();
   });
 
-  $("saveAiKeyBtn").addEventListener("click", () => {
+  function readDraft() {
     const config = {
       provider: $("aiProviderSelect").value,
       endpoint: $("aiEndpointInput").value.trim().replace(/\/+$/, ""),
-      model: $("aiModelInput").value.trim(),
+      model: $("modelChoice").value || $("aiModelInput").value.trim(),
       key: $("aiKeyInput").value.trim()
     };
     if (!config.endpoint || !config.model) {
-      $("aiSetupStatus").textContent = "Enter an API endpoint and model name.";
-      $("aiSetupStatus").className = "ai-setup-status error";
+      setupMessage("Enter an endpoint and model ID.", "error");
       return;
     }
     if (config.provider !== "ollama" && !config.key) {
-      $("aiSetupStatus").textContent = "Paste an API key, or choose Ollama for local use.";
-      $("aiSetupStatus").className = "ai-setup-status error";
+      setupMessage("Enter an API key to use this provider.", "error");
       return;
     }
+    return config;
+  }
+
+  $("saveAiKeyBtn").addEventListener("click", () => {
+    const config = readDraft();
+    if (!config) return;
     localStorage.setItem(AI_CONFIG_STORAGE, JSON.stringify(config));
-    $("aiSetupStatus").textContent = "AI configuration saved. Test the connection before recording.";
-    $("aiSetupStatus").className = "ai-setup-status success";
+    if (sameConfig(config, testedDraft)) verified = config;
+    else if (!sameConfig(config, verified)) verified = null;
     updateAiStatusUI();
-    window.setTimeout(() => {
-      $("aiModal").classList.add("hidden");
-    }, 350);
+    closeAI();
   });
 
   $("clearAiKeyBtn").addEventListener("click", () => {
     localStorage.removeItem(AI_CONFIG_STORAGE);
-    $("aiProviderSelect").value = "gemini";
-    updateAIProviderFields();
+    verified = null;
     updateAiStatusUI();
-    $("aiSetupStatus").textContent = "";
-    $("aiModal").classList.add("hidden");
+    closeAI();
   });
 
   $("testAiBtn").addEventListener("click", async () => {
-    const status = $("aiSetupStatus");
-    const provider = $("aiProviderSelect").value;
-    const endpoint = $("aiEndpointInput").value.trim().replace(/\/+$/, "");
-    const model = $("aiModelInput").value.trim();
-    const key = $("aiKeyInput").value.trim();
-
-    if (!endpoint || !model) {
-      status.textContent = "Enter an API endpoint and model name.";
-      status.className = "ai-setup-status error";
-      return;
-    }
-    if (provider !== "ollama" && !key) {
-      status.textContent = "Paste an API key before testing.";
-      status.className = "ai-setup-status error";
-      return;
-    }
-
-    status.textContent = "Testing connection...";
-    status.className = "ai-setup-status";
+    const config = readDraft();
+    if (!config) return;
+    const version = draftVersion;
+    testedDraft = null;
+    setupMessage("Checking " + config.model + "…");
     $("testAiBtn").disabled = true;
-
-    if (provider === "ollama" &&
-        window.location.protocol === "https:" &&
-        endpoint.toLowerCase().startsWith("http://")) {
-      status.textContent =
-        "This HTTPS app cannot call a plain HTTP Ollama endpoint. Open VoiceCraft on HTTP localhost, or use a secure HTTPS Ollama tunnel. Also allow https://the-spsd.github.io in OLLAMA_ORIGINS.";
-      status.className = "ai-setup-status error";
-      $("testAiBtn").disabled = false;
-      return;
-    }
-
     try {
-      let resp;
-      if (provider === "gemini") {
-        resp = await fetch(`${endpoint}/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ contents: [{ parts: [{ text: "Reply with: connected" }] }] })
-        });
-      } else if (provider === "ollama") {
-        resp = await fetch(`${endpoint}/api/tags`);
-      } else {
-        resp = await fetch(`${endpoint}/chat/completions`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${key}`
-          },
-          body: JSON.stringify({
-            model,
-            messages: [{ role: "user", content: "Reply with: connected" }],
-            max_tokens: 8
-          })
-        });
-      }
-
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      status.textContent = provider === "ollama"
-        ? "Connected to Ollama. If this phone cannot reach localhost, use an accessible Ollama host."
-        : "Connection successful.";
-      status.className = "ai-setup-status success";
-    } catch (err) {
-      if (provider === "ollama") {
-        status.textContent =
-          `Ollama could not be reached. Set OLLAMA_ORIGINS=https://the-spsd.github.io, restart Ollama, and use an HTTPS tunnel or HTTP localhost. ${err.message}`;
-      } else {
-        status.textContent = `Connection failed: ${err.message}. Check CORS, endpoint, network, key, and model.`;
-      }
-      status.className = "ai-setup-status error";
+      await askAIText("Reply with just the word connected.", config);
+      if (version !== draftVersion) return;
+      testedDraft = config;
+      setupMessage(sameConfig(config, getAIConfig()) ? "Connected" : "Connected · Save to use this model.", "success");
+    } catch (error) {
+      if (version === draftVersion) setupMessage("Couldn’t connect. Check the key, model and endpoint. " + error.message, "error");
     } finally {
-      $("testAiBtn").disabled = false;
+      if (version === draftVersion) $("testAiBtn").disabled = false;
     }
   });
 
-  async function askAIText(prompt) {
-    const config = getAIConfig();
-    if (!isAIConfigured(config)) throw new Error("Configure an AI provider first.");
-
-    let text = "";
-    if (config.provider === "gemini") {
-      const resp = await fetch(
-        `${config.endpoint}/v1beta/models/${encodeURIComponent(config.model)}:generateContent?key=${encodeURIComponent(config.key)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.7 }
-          })
-        }
-      );
-      if (!resp.ok) throw new Error(`API ${resp.status}`);
-      const data = await resp.json();
-      text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-    } else if (config.provider === "ollama") {
-      const resp = await fetch(`${config.endpoint}/api/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: config.model,
-          stream: false,
-          messages: [{ role: "user", content: prompt }]
-        })
+  async function askAIText(prompt, config = getAIConfig(), audio = null) {
+    if (!isAIConfigured(config)) throw new Error("Choose a model in AI first.");
+    let success = false;
+    try {
+      const {provider, endpoint, model, key} = config;
+      const headers = { "Content-Type": "application/json" };
+      let url, body, extract;
+      if (provider === "gemini") {
+        url = endpoint + "/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
+        headers["x-goog-api-key"] = key;
+        const parts = [{ text: prompt }];
+        if (audio) parts.push({inlineData: audio});
+        body = { contents: [{ parts }] };
+        if (audio) body.generationConfig = {responseMimeType: "application/json"};
+        extract = data => data.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text).join("");
+      } else if (provider === "openai" && /^gpt-6/.test(model)) {
+        url = endpoint + "/responses";
+        headers.Authorization = "Bearer " + key;
+        body = { model, input: prompt, store: false };
+        extract = data => data.output?.flatMap(item => item.content || [])
+          .filter(part => part.type === "output_text").map(part => part.text).join("");
+      } else {
+        const local = provider === "ollama";
+        url = endpoint + (local ? "/api/chat" : "/chat/completions");
+        body = { model, messages: [{role: "user", content: prompt}] };
+        if (local) body.stream = false;
+        else headers.Authorization = "Bearer " + key;
+        extract = data => local ? data.message?.content : data.choices?.[0]?.message?.content;
+      }
+      const response = await fetch(url, {
+        method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(60000)
       });
-      if (!resp.ok) throw new Error(`API ${resp.status}`);
-      const data = await resp.json();
-      text = data?.message?.content || "";
-    } else {
-      const resp = await fetch(`${config.endpoint}/chat/completions`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${config.key}`
-        },
-        body: JSON.stringify({
-          model: config.model,
-          temperature: 0.7,
-          messages: [
-            { role: "system", content: "You are a concise American English pronunciation coach." },
-            { role: "user", content: prompt }
-          ]
-        })
-      });
-      if (!resp.ok) throw new Error(`API ${resp.status}`);
-      const data = await resp.json();
-      text = data?.choices?.[0]?.message?.content || "";
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const reply = extract(await response.json())?.trim();
+      if (!reply) throw new Error("Empty model response.");
+      success = true;
+      return reply;
+    } finally {
+      if (sameConfig(config, getAIConfig())) {
+        verified = success ? config : null;
+        showConnection();
+      }
     }
-    return text.trim();
   }
 
   // --- Navigation ---
@@ -546,7 +554,7 @@
       document.querySelector('[data-tab="practice"]').click();
       openCategory({badge: "AI lesson", title: topic, lessons});
     } catch {
-      $("buildStatus").textContent = "Couldn’t create a lesson. Check the connection in AI Setup and try again.";
+      $("buildStatus").textContent = "Couldn’t create a lesson. Check the connection in AI and try again.";
     } finally {
       $("buildLesson").disabled = false;
     }
@@ -639,7 +647,7 @@
       return;
     }
     if (!$("aiModal").classList.contains("hidden")) {
-      $("aiModal").classList.add("hidden");
+      closeAI();
       return;
     }
     if (!$("missedWordsPanel").classList.contains("hidden")) {
@@ -824,7 +832,7 @@
         results.appendChild(card);
       });
     } catch (err) {
-      results.innerHTML = `<p class="muted-label">Could not generate phrases: ${escapeHtml(err.message)} Configure AI setup first.</p>`;
+      results.innerHTML = `<p class="muted-label">Could not generate phrases: ${escapeHtml(err.message)} Check your model in AI.</p>`;
     }
   });
 
@@ -1215,63 +1223,7 @@ Respond ONLY with valid JSON matching this schema:
 }
 Keep corrections to the top 1-3 most impactful items. If pronunciation was near-native, corrections can be empty [].`;
 
-      let rawText = "{}";
-
-      if (config.provider === "gemini") {
-        const resp = await fetch(
-          `${config.endpoint}/v1beta/models/${encodeURIComponent(config.model)}:generateContent?key=${encodeURIComponent(config.key)}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{
-                parts: [
-                  { text: prompt },
-                  { inlineData: { mimeType: cleanMime, data: base64Audio } }
-                ]
-              }],
-              generationConfig: { responseMimeType: "application/json" }
-            })
-          }
-        );
-        if (!resp.ok) throw new Error(`API ${resp.status}`);
-        const data = await resp.json();
-        rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-      } else if (config.provider === "ollama") {
-        const resp = await fetch(`${config.endpoint}/api/chat`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            model: config.model,
-            stream: false,
-            format: "json",
-            messages: [{ role: "user", content: prompt }]
-          })
-        });
-        if (!resp.ok) throw new Error(`API ${resp.status}`);
-        const data = await resp.json();
-        rawText = data?.message?.content || "{}";
-      } else {
-        const resp = await fetch(`${config.endpoint}/chat/completions`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${config.key}`
-          },
-          body: JSON.stringify({
-            model: config.model,
-            response_format: { type: "json_object" },
-            messages: [
-              { role: "system", content: "You are an expert American English pronunciation coach." },
-              { role: "user", content: prompt }
-            ]
-          })
-        });
-        if (!resp.ok) throw new Error(`API ${resp.status}`);
-        const data = await resp.json();
-        rawText = data?.choices?.[0]?.message?.content || "{}";
-      }
-
+      const rawText = await askAIText(prompt, config, audioEnabled ? { mimeType: cleanMime, data: base64Audio } : null);
       const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
       const ai = JSON.parse(cleaned);
 
@@ -1307,7 +1259,7 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
       if (userAudioBlobs.coach !== audioBlob || activeLessons[activeLessonIndex] !== lesson) return;
       box.innerHTML = `
         <div class="ai-header"><span>✨ AI Coach</span></div>
-        <p class="ai-next-tip">Could not reach ${escapeHtml(config.provider)} AI (${escapeHtml(err.message)}). Check the endpoint, model, and key in ✨ AI Setup.</p>
+        <p class="ai-next-tip">Could not reach ${escapeHtml(config.provider)} AI (${escapeHtml(err.message)}). Check the endpoint, model, and key in AI.</p>
       `;
     }
   }

@@ -1385,11 +1385,9 @@ html, body {
 }
 
 /* AI Pill, Feedback & Modal */
-.ai-pill.active {
-  background: rgba(99, 102, 241, 0.22);
-  border-color: rgba(129, 140, 248, 0.5);
-  color: #c7d2fe;
-}
+.ai-light { width: 9px; height: 9px; border-radius: 50%; background: #929baa; }
+.ai-pill.active .ai-light { background: #10b981; box-shadow: 0 0 0 3px #10b98126; }
+#aiSettingsBtn { gap: 7px; min-height: 34px; padding: 6px 11px; }
 
 .ai-feedback-box {
   margin-top: 12px;
@@ -1547,73 +1545,14 @@ html, body {
   font-size: 0.9rem;
 }
 
-.ai-provider-select {
-  display: none;
-}
-
-.ai-provider-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.ai-provider-card {
-  min-width: 0;
-  min-height: 64px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface-2);
-  color: var(--text);
-  padding: 8px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.ai-provider-card.active {
-  border-color: rgba(129, 140, 248, 0.72);
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.18), rgba(168, 85, 247, 0.08));
-  box-shadow: inset 0 0 0 1px rgba(129, 140, 248, 0.12);
-}
-
-.ai-provider-card strong,
-.ai-provider-card small {
-  display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ai-provider-card strong {
-  font-size: 0.82rem;
-}
-
-.ai-provider-card small {
-  color: var(--muted);
-  margin-top: 2px;
-  font-size: 0.68rem;
-}
-
-.provider-logo {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  font-size: 0.72rem;
-  font-weight: 800;
-  color: #fff;
-}
-
-.provider-logo.gemini { background: linear-gradient(135deg, #4285f4, #a855f7); }
-.provider-logo.openai { background: linear-gradient(135deg, #10a37f, #2dd4bf); }
-.provider-logo.github { background: linear-gradient(135deg, #334155, #111827); }
-.provider-logo.ollama { background: linear-gradient(135deg, #d97706, #ef4444); }
-
+#aiModal .modal-card { max-height: calc(100dvh - 30px); overflow-y: auto; }
+#aiModal .modal-label { color: var(--text); }
+#aiModal .modal-input { font-size: 16px; }
+#aiModal .provider-help, #aiModelInput { margin-top: 8px; }
+#advancedAI summary { color: var(--text); cursor: pointer; font-size: .85rem; padding: 6px 0; }
+:root[data-theme="light"] .key-links a { color: #4338ca; }
+:root[data-theme="light"] .ai-setup-status.success { color: #047857; }
+:root[data-theme="light"] .ai-setup-status.error { color: #b91c1c; }
 .provider-help {
   color: var(--muted);
   font-size: 0.82rem;
@@ -1795,11 +1734,7 @@ html, body {
   color: #fca5a5;
 }
 
-@media (max-width: 480px) {
-  .modal-actions {
-    grid-template-columns: 1fr;
-  }
-}
+.modal-actions .action-btn { padding: 12px 6px; min-height: 44px; }
 
 
 /* Practice dashboard */

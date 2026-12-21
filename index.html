@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=studio-2" />
+  <link rel="stylesheet" href="styles.css?v=models-3" />
 </head>
 <body>
   <svg aria-hidden="true" width="0" height="0" style="position:absolute">
@@ -61,8 +61,7 @@
       </div>
       <div class="header-pills">
         <button id="aiSettingsBtn" class="pill-btn ai-pill" title="Configure AI Voice Coach">
-          <svg class="icon icon-spark"><use href="#icon-spark"/></svg>
-          <span id="aiStatusLabel">AI Setup</span>
+          <span class="ai-light" aria-hidden="true"></span>AI
         </button>
         <button id="voiceSetupBtn" class="icon-btn" type="button" aria-label="Choose reading voice" title="Reading voice">
           <svg class="icon"><use href="#icon-listen"/></svg>
@@ -448,66 +447,48 @@
   </div>
 
   <!-- AI Settings Modal -->
-  <div id="aiModal" class="modal-backdrop hidden">
+  <div id="aiModal" role="dialog" aria-modal="true" aria-labelledby="aiTitle" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-header">
         <div class="modal-title-wrap">
-          <span class="modal-ai-icon"><svg class="icon"><use href="#icon-spark"/></svg></span>
-          <div>
-            <span class="modal-kicker">Pronunciation intelligence</span>
-            <h3>AI Coach</h3>
-          </div>
+          <h3 id="aiTitle">AI coach</h3>
         </div>
         <button id="closeAiModalBtn" class="modal-close" aria-label="Close AI setup">
           <svg class="icon"><use href="#icon-close"/></svg>
         </button>
       </div>
-      <p class="tip-body">
-        Gemini receives your practice recordings for audio feedback. Other providers receive text only. AI lessons send your topic to the selected provider. Keys are saved in this browser. Provider fees may apply.
-      </p>
-      <label class="modal-label" for="aiProviderSelect">Choose AI Provider</label>
-      <div class="ai-provider-grid" role="radiogroup" aria-label="AI provider">
-        <button type="button" class="ai-provider-card active" data-provider="gemini" role="radio" aria-checked="true">
-          <span class="provider-logo gemini">G</span><span><strong>Gemini</strong><small>Google cloud</small></span>
-        </button>
-        <button type="button" class="ai-provider-card" data-provider="openai" role="radio" aria-checked="false">
-          <span class="provider-logo openai">O</span><span><strong>OpenAI</strong><small>Compatible API</small></span>
-        </button>
-        <button type="button" class="ai-provider-card" data-provider="github" role="radio" aria-checked="false">
-          <span class="provider-logo github">GH</span><span><strong>GitHub</strong><small>GitHub Models</small></span>
-        </button>
-        <button type="button" class="ai-provider-card" data-provider="ollama" role="radio" aria-checked="false">
-          <span class="provider-logo ollama">L</span><span><strong>Ollama</strong><small>Runs locally</small></span>
-        </button>
-      </div>
+      <label class="modal-label" for="aiProviderSelect">Provider</label>
       <select id="aiProviderSelect" class="modal-input ai-provider-select" aria-label="AI provider">
         <option value="gemini">Google Gemini</option>
-        <option value="openai">OpenAI-compatible API</option>
-        <option value="github">GitHub Models</option>
+        <option value="openai">OpenAI / compatible API</option>
+        <option value="openrouter">OpenRouter</option>
         <option value="ollama">Ollama (local model)</option>
       </select>
 
-      <label class="modal-label" id="aiEndpointLabel" for="aiEndpointInput">API Endpoint</label>
-      <input id="aiEndpointInput" class="modal-input" placeholder="https://..." autocomplete="url" />
-
-      <label class="modal-label" id="aiModelLabel" for="aiModelInput">Model</label>
-      <input id="aiModelInput" class="modal-input" placeholder="gemini-2.5-flash" autocomplete="off" />
-
+      <label class="modal-label" for="modelChoice">Model</label>
+      <select id="modelChoice" class="modal-input"></select>
+      <input id="aiModelInput" class="modal-input hidden" aria-label="Custom model ID" placeholder="Enter model ID" autocomplete="off" />
+      <p id="aiProviderHelp" class="provider-help"></p>
       <label class="modal-label" id="aiKeyLabel" for="aiKeyInput">API Key</label>
       <input id="aiKeyInput" type="password" class="modal-input" placeholder="Paste your API key" autocomplete="off" />
 
-      <p id="aiProviderHelp" class="provider-help"></p>
       <div id="aiKeyLinks" class="key-links"></div>
+      <details id="advancedAI">
+        <summary>Advanced settings</summary>
+        <label class="modal-label" for="aiEndpointInput">API endpoint</label>
+        <input id="aiEndpointInput" class="modal-input" type="url" autocomplete="off" />
+      </details>
+      <p class="provider-help">Keys stay in this browser and are sent to the selected endpoint. Testing and coaching may incur provider fees.</p>
       <div id="aiSetupStatus" class="ai-setup-status" role="status" aria-live="polite"></div>
       <div class="modal-actions">
-        <button id="clearAiKeyBtn" class="action-btn secondary">Remove Key</button>
-        <button id="testAiBtn" class="action-btn secondary">Test Connection</button>
-        <button id="saveAiKeyBtn" class="action-btn primary">Save &amp; Enable</button>
+        <button id="clearAiKeyBtn" class="action-btn secondary">Clear</button>
+        <button id="testAiBtn" class="action-btn secondary">Test</button>
+        <button id="saveAiKeyBtn" class="action-btn primary">Save</button>
       </div>
     </div>
   </div>
 
   <script src="data.js"></script>
-  <script src="app.js?v=studio-2"></script>
+  <script src="app.js?v=models-3"></script>
 </body>
 </html>
