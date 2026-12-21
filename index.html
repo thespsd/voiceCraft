@@ -11,7 +11,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=languages-1" />
+  <link rel="stylesheet" href="styles.css?v=studio-4" />
+  <link rel="stylesheet" href="studio.css?v=4" />
 </head>
 <body>
   <svg aria-hidden="true" width="0" height="0" style="position:absolute">
@@ -114,7 +115,12 @@
           <div class="hero-card">
             <div class="hero-top">
               <div>
-                <p class="eyebrow">DAILY GOAL · 5 ATTEMPTS</p>
+                <label class="goal-label">Daily goal
+                  <select id="goalSelect" aria-label="Daily practice goal">
+                    <option value="3">3 attempts</option><option value="5" selected>5 attempts</option>
+                    <option value="10">10 attempts</option><option value="15">15 attempts</option>
+                  </select>
+                </label>
                 <h1 class="hero-title" id="dailyTitle">Today’s practice</h1>
               </div>
               <div class="ring-wrap">
@@ -129,6 +135,20 @@
             <button id="startDaily">Start practice →</button>
           </div>
 
+          <div class="quick-tools">
+            <button id="earBtn">
+              <svg class="icon"><use href="#icon-listen"/></svg>
+              <strong>Listening</strong><small>5 rounds</small>
+            </button>
+            <button id="roleBtn">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M20 14a3 3 0 0 1-3 3H9l-6 4V6a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3zM7 8h9M7 12h5"/></svg>
+              <strong>Role-play</strong><small>Real situations</small>
+            </button>
+            <button id="reviewBtn">
+              <svg class="icon"><use href="#icon-repeat"/></svg>
+              <strong>Review</strong><small id="dueCount">Your phrases</small>
+            </button>
+          </div>
           <form id="scenario">
             <label for="topic"><svg class="icon"><use href="#icon-spark"/></svg> Create an AI lesson</label>
             <div><input id="topic" required maxlength="120" placeholder="Try a job interview" />
@@ -137,7 +157,7 @@
           </form>
 
           <div class="section-header">
-            <h2>Pronunciation Studio</h2>
+            <h2>Practice library</h2>
             <span class="muted-label" id="totalMasteredLabel">0 mastered</span>
           </div>
 
@@ -150,6 +170,11 @@
             <button id="backToCategoriesBtn" class="ghost-btn">← All Drills</button>
             <button id="generatePhrasesBtn" class="ghost-btn">✦ More phrases</button>
             <span id="lessonCounter" class="lesson-counter">1 / 3</span>
+          </div>
+          <progress id="lessonMeter" aria-label="Lesson progress" max="1" value="1"></progress>
+          <div class="partner hidden" id="partner">
+            <div><small id="partnerName">Your partner</small><p id="partnerLine" dir="auto"></p></div>
+            <button id="playPartner" class="chip-btn">Listen</button>
           </div>
 
           <div class="coach-card">
@@ -176,9 +201,19 @@
               <button id="listenNormalBtn" class="action-btn secondary">
                 <svg class="icon"><use href="#icon-listen"/></svg> Listen
               </button>
-              <button id="listenSlowBtn" class="action-btn secondary">
-                <svg class="icon"><use href="#icon-slow"/></svg> 0.75x Slow
-              </button>
+              <button id="listenSlowBtn" class="action-btn secondary">Slow</button>
+              <select id="slowRate" aria-label="Slow playback speed">
+                <option value="0.5">0.5×</option><option value="0.65">0.65×</option>
+                <option value="0.75" selected>0.75×</option><option value="0.9">0.9×</option>
+              </select>
+            </div>
+            <div class="coach-tools">
+              <button id="savePhrase" class="chip-btn">＋ Save phrase</button>
+              <button id="mirrorBtn" class="chip-btn" aria-expanded="false" aria-controls="mirrorBox">Open mirror</button>
+            </div>
+            <div id="mirrorBox" class="hidden">
+              <video id="mirrorVideo" muted autoplay playsinline aria-label="Mirrored camera preview"></video>
+              <small id="mirrorNote" role="status"></small>
             </div>
 
             <!-- Indian Habit -> American Target -->
@@ -195,7 +230,7 @@
 
             <!-- Articulation Tip -->
             <div class="tip-box">
-              <div class="tip-title">💡 Mouth &amp; Tongue Tip</div>
+              <div class="tip-title">Speaking tip</div>
               <p id="coachTip" class="tip-body"></p>
             </div>
           </div>
@@ -225,10 +260,14 @@
                   <div id="scoreVerdict" class="score-verdict">Good effort!</div>
                   <div id="scoreSub" class="score-sub">Word match &amp; clarity</div>
                 </div>
-                <button id="playUserAudioBtn" class="mini-play-btn hidden">
-                  <svg class="icon"><use href="#icon-listen"/></svg>
-                  <span>My Voice</span>
-                </button>
+              </div>
+              <div id="compareRow" class="hidden">
+                <div class="compare-buttons">
+                  <button id="playModel" class="chip-btn">▶ Example</button>
+                  <button id="playFirst" class="chip-btn hidden">▶ First</button>
+                  <button id="playUserAudioBtn" class="chip-btn">▶ My voice</button>
+                </div>
+                <small id="compareNote" role="status"></small>
               </div>
 
               <div id="wordDiffBox" class="word-diff-box"></div>
@@ -424,11 +463,11 @@
           </div>
           <div class="stat-card">
             <span class="stat-value" id="statTotal">0</span>
-            <span class="stat-label">Drills Done</span>
+            <span class="stat-label">Attempts</span>
           </div>
           <div class="stat-card">
             <span class="stat-value" id="statAvg">--%</span>
-            <span class="stat-label">Avg Score</span>
+            <span class="stat-label">Recent average</span>
           </div>
           <div class="stat-card">
             <span class="stat-value" id="statMastered">0</span>
@@ -437,7 +476,13 @@
         </div>
 
         <div class="coach-card">
-          <h3 class="passage-title">Recent Attempts</h3>
+          <h3 class="passage-title">Last 7 days</h3>
+          <div id="weekChart"></div>
+          <p id="weekNote" class="provider-help"></p>
+          <button id="progressReview" class="action-btn secondary full-width">Review phrases</button>
+        </div>
+        <div class="coach-card">
+          <h3 class="passage-title">Recent attempts</h3>
           <div id="historyList" class="history-list">
             <p class="muted-label">No attempts yet. Try a phrase in Practice!</p>
           </div>
@@ -517,8 +562,13 @@
     </div>
   </div>
 
+  <dialog id="practiceDialog" class="practice-dialog" aria-labelledby="practiceTitle">
+    <div class="modal-header"><h3 id="practiceTitle"></h3><button class="modal-close" id="closePractice" aria-label="Close practice">✕</button></div>
+    <div id="practiceBody"></div>
+  </dialog>
   <script src="data.js"></script>
   <script src="languages.js?v=languages-1"></script>
-  <script src="app.js?v=languages-1"></script>
+  <script src="studio.js?v=4"></script>
+  <script src="app.js?v=studio-4"></script>
 </body>
 </html>

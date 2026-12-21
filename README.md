@@ -2,7 +2,15 @@
 
 [Start practicing](https://the-spsd.github.io/VoiceCraft/) · This repository maintains the unified app. The former spoken-english-coach site redirects here.
 
-Choose a practice language above the daily goal. American English includes a full pronunciation course. Other languages use starter phrases, custom lists and AI lessons. Download on-device recognition models in language settings where the browser offers them. Voice playback depends on installed device voices. AI services still require connectivity. Each transcript match or self-rating counts once toward five daily attempts. Scores and preferences stay in this browser.
+Choose a practice language above the daily goal. American English includes a full pronunciation course. Other languages use starter phrases, custom lists and AI lessons. Download on-device recognition models in language settings where the browser offers them. Voice playback depends on installed device voices. AI services still require connectivity. Set a goal of 3, 5, 10 or 15 scored attempts per day. Scores and preferences stay in this browser.
+
+## Practice tools
+
+- **Listening** plays five rounds with replay and slow playback. English, French, Spanish, German and Hindi include curated sound contrasts. Other languages use words from your practice library. Missed words become a speaking exercise.
+- **Role-play** offers guided replies and optional AI conversations. The café, interview and meeting scripts are in English. Other starter languages include situation prompts. In AI mode, type or dictate three replies, then practice suggested wording. Review dictated text before sending it.
+- **Review** schedules scored phrases below 85% for today. Successful reviews increase the interval to 1, 3, 7, 14 and 30 days. The browser holds up to 150 recent review entries per language, including phrase text. Resetting progress clears the review schedule but keeps My List.
+- **Open mirror** previews your camera locally. VoiceCraft does not save or upload video. The preview stops when you finish a take, leave the lesson or hide the page. Record a phrase twice to compare your first and latest takes while the phrase is open.
+- **Progress** shows the last seven days and a rolling average of up to 25 attempts. Earlier versions kept only 25 scores. Totals start from the available history and daily count.
 
 For local practice transcription, select **Download Whisper** and then **Use language**. VoiceCraft runs [Whisper Tiny](https://huggingface.co/Xenova/whisper-tiny) in a browser worker using Transformers.js. The multilingual weights are about 41 MB plus runtime and tokenizer files. A network connection is needed to load the app and any missing assets. Browser storage eviction may trigger a new download. Whisper transcribes speech, while word matching compares transcripts to practice phrases. Neither measures individual speech sounds. Chat uses typed input in Whisper mode.
 
@@ -19,6 +27,8 @@ python -m http.server 8080
 ```
 
 Open `http://localhost:8080`.
+
+Run `node --test tests/studio.test.js` to check word alignment, scheduling, and progress migration.
 
 ## Features
 

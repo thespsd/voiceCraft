@@ -54,7 +54,6 @@
   const THEME_STORAGE = "voicecraft_theme";
   const VOICE_STORAGE = "voicecraft_voice" + suffix;
   const VOICE_FILTER_STORAGE = "voicecraft_voice_filter";
-  const DAILY_GOAL = 5;
   let DATA;
   const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 
@@ -98,6 +97,7 @@
   }
 
   let state = loadState();
+  if (state.lastPracticeDate && state.lastPracticeDate < todayStr(-1)) state.streak = 0;
   DATA = curriculum();
 
   function saveState() {
@@ -750,15 +750,37 @@
     }
   }
 
+  let playingAudio;
+  function stopPlayback() {
+    playingAudio?.pause();
+    window.speechSynthesis?.cancel();
+  }
+  const studio = PracticeStudio.mount({
+    $, current: () => state, date: todayStr, speak: speakText, language, locale,
+    normalize: normalizeWords, save: saveState, play: playAudio,
+    name: languageName, starters: starters[language], connected: isAIConfigured, ask: askAIText,
+    canDictate: () => Boolean(SpeechRecognitionAPI && !useWhisper()), recognition: createRecognition,
+    hasVoice: () => languageVoices().length > 0, pool: () => curriculum().categories.flatMap(cat => cat.lessons),
+    lesson: () => activeLessons[activeLessonIndex],
+    start: category => {
+      document.querySelector('[data-tab="practice"]').click();
+      openCategory(category);
+    }
+  });
+
   // --- Navigation ---
   document.querySelectorAll(".nav-item").forEach((btn) => {
     btn.addEventListener("click", () => {
       const tab = btn.dataset.tab;
+      stopPlayback();
+      studio.stopMirror();
+      if (isRecording) stopActiveRecording();
       window.scrollTo(0, 0);
       document.querySelectorAll(".nav-item").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       document.querySelectorAll(".tab-view").forEach((v) => v.classList.remove("active"));
       $(`tab-${tab}`).classList.add("active");
+      if (tab !== "practice") stopRepeatLoop();
       if (tab === "practice" && $("coachView").classList.contains("hidden")) renderCategories();
       if (tab === "fluency") {
         DATA = curriculum();
@@ -771,6 +793,7 @@
 
   // --- Speech Synthesis (Selected practice language) ---
   function speakText(text, rate = 1.0) {
+    playingAudio?.pause();
     if (!("speechSynthesis" in window)) {
       alert("Text-to-speech is not supported in this browser.");
       return;
@@ -822,7 +845,16 @@
     }
   });
 
+  $("goalSelect").onchange = () => {
+    state.goal = Number($("goalSelect").value);
+    saveState();
+    renderCategories();
+  };
+
   function renderCategories() {
+    studio.dashboard();
+    if (state.lastPracticeDate && state.lastPracticeDate < todayStr(-1)) state.streak = 0;
+    const goal = state.goal || 5;
     if (state.lastPracticeDate !== todayStr()) state.dailyCount = 0;
     DATA = curriculum();
     const pool = DATA.categories.flatMap(cat => cat.lessons);
@@ -830,8 +862,14 @@
     // Revisit unfinished lessons first, rotating away from the most recent attempts.
     const priority = item => ((state.scores[item.id] || 0) >= 85 ? 100 : 0) +
       (recent.includes(item.id) ? recent.length - recent.indexOf(item.id) : 0);
-    const remaining = DAILY_GOAL - state.dailyCount;
-    const lessons = pool.sort((a,b) => priority(a) - priority(b)).slice(0, remaining > 0 ? remaining : DAILY_GOAL);
+    const remaining = goal - state.dailyCount;
+    const size = remaining > 0 ? remaining : goal;
+    const due = studio.due().slice(0, Math.ceil(size / 2)).map(item =>
+      pool.find(row => row.id === item.id) || {...item, syllables:normalizeWords(item.phrase)});
+    const scheduled = new Map(state.review.map(row => [row.id,row.due]));
+    const rank = item => priority(item) + (scheduled.get(item.id) > todayStr() ? 200 : 0);
+    const others = pool.filter(row => !due.some(item => item.phrase === row.phrase));
+    const lessons = [...due, ...others.sort((a,b) => rank(a) - rank(b))].slice(0,size);
     $("dailyTitle").textContent = remaining <= 0 ? "Daily goal reached" : state.dailyCount ? "Keep going" : "Today’s practice";
     $("dailyFocus").textContent = lessons.length ? "Up next · " + lessons[0].focus :
       "Add a phrase in " + languageName + " or create an AI lesson below.";
@@ -842,10 +880,10 @@
     $("totalMasteredLabel").textContent = `${masteredCount} mastered`;
     $("streakCount").textContent = state.streak;
 
-    const capped = Math.min(state.dailyCount, DAILY_GOAL);
-    $("dailyGoalText").textContent = `${capped}/${DAILY_GOAL}`;
+    const capped = Math.min(state.dailyCount, goal);
+    $("dailyGoalText").textContent = `${capped}/${goal}`;
     const circumference = 150.8;
-    const offset = circumference - (capped / DAILY_GOAL) * circumference;
+    const offset = circumference - (capped / goal) * circumference;
     $("dailyRing").style.strokeDashoffset = offset;
 
     const container = $("categoryCards");
@@ -854,6 +892,7 @@
       const doneInCat = cat.lessons.filter((l) => (state.scores[l.id] || 0) >= 85).length;
       const card = document.createElement("button");
       card.className = "cat-card";
+      card.style.setProperty("--done", (100 * doneInCat / cat.lessons.length) + "%");
       card.innerHTML = `
         <div class="cat-left">
           <span class="cat-badge">${cat.badge}</span>
@@ -900,6 +939,9 @@
   }
 
   function closeCoachView() {
+    stopPlayback();
+    studio.clearTakes();
+    userAudioBlobs.coach = null;
     stopActiveRecording();
     $("coachView").classList.add("hidden");
     $("categoryListView").classList.remove("hidden");
@@ -907,6 +949,7 @@
   }
 
   function returnToPreviousScreen() {
+    if ($("practiceDialog").open) return $("practiceDialog").close();
     if ($("languageDialog").open) return $("languageDialog").close();
     if (!$("voicePicker").classList.contains("hidden")) {
       $("voicePicker").classList.add("hidden");
@@ -968,9 +1011,12 @@
   }, { passive: true });
 
   function renderLesson() {
+    stopPlayback();
     window.scrollTo(0, 0);
     $("aiPhrasePanel").classList.add("hidden");
     const lesson = activeLessons[activeLessonIndex];
+    userAudioBlobs.coach = null;
+    studio.lessonUI(lesson, activeLessonIndex, activeLessons.length);
     $("lessonCounter").textContent = `${activeLessonIndex + 1} / ${activeLessons.length}`;
     $("coachBadge").textContent = activeCategory.badge || activeCategory.title;
     $("coachFocus").textContent = lesson.focus;
@@ -1036,10 +1082,11 @@
   });
 
   $("listenSlowBtn").addEventListener("click", () => {
-    speakText(activeLessons[activeLessonIndex].phrase, 0.75);
+    speakText(activeLessons[activeLessonIndex].phrase, Number($("slowRate").value));
   });
 
   $("prevLessonBtn").addEventListener("click", () => {
+    if (isRecording) return;
     if (activeLessonIndex > 0) {
       activeLessonIndex--;
       renderLesson();
@@ -1047,6 +1094,7 @@
   });
 
   $("nextLessonBtn").addEventListener("click", () => {
+    if (isRecording) return;
     if (activeLessonIndex < activeLessons.length - 1) {
       activeLessonIndex++;
       renderLesson();
@@ -1060,6 +1108,7 @@
   });
 
   $("generatePhrasesBtn").addEventListener("click", async () => {
+    if (!isAIConfigured()) return $("aiSettingsBtn").click();
     const lesson = activeLessons[activeLessonIndex];
     const panel = $("aiPhrasePanel");
     const results = $("aiPhraseResults");
@@ -1107,6 +1156,7 @@
   function similarity(a, b) {
     if (a === b) return 1;
     if (!a.length || !b.length) return 0;
+    if (Math.min(a.length,b.length) / Math.max(a.length,b.length) < .6 || Math.max(a.length,b.length) > 128) return 0;
     const dp = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0));
     for (let i = 0; i <= a.length; i++) dp[i][0] = i;
     for (let j = 0; j <= b.length; j++) dp[0][j] = j;
@@ -1122,34 +1172,13 @@
   function evaluateAttempt(targetText, spokenText) {
     const targetWords = normalizeWords(targetText);
     const spokenWords = normalizeWords(spokenText);
-    if (!targetWords.length) return { score: 0, tokens: [] };
-
-    let totalPoints = 0;
-    const tokens = targetWords.map((tw, idx) => {
-      // Look in a small window around idx or anywhere in spokenWords for best match
-      let bestSim = 0;
-      spokenWords.forEach((sw, sIdx) => {
-        const distPenalty = Math.abs(sIdx - idx) > 3 ? 0.1 : 0;
-        const sim = Math.max(0, similarity(tw, sw) - distPenalty);
-        if (sim > bestSim) bestSim = sim;
-      });
-      if (bestSim >= 0.9) {
-        totalPoints += 1;
-        return { word: tw, status: "ok" };
-      }
-      if (bestSim >= 0.6) {
-        totalPoints += 0.65;
-        return { word: tw, status: "close" };
-      }
-      return { word: tw, status: "miss" };
-    });
-
-    const score = Math.round((totalPoints / targetWords.length) * 100);
-    return { score, tokens };
+    return PracticeStudio.align(targetWords, spokenWords, similarity);
   }
 
   function recordProgress(lessonId, phrase, score) {
     const today = todayStr();
+    const gap = PracticeStudio.logAttempt(state, activeLessons[activeLessonIndex], score, todayStr);
+    $("scoreSub").textContent += gap ? " · Review in " + gap + (gap === 1 ? " day" : " days") : " · Review today";
     if (state.lastPracticeDate !== today) {
       const yesterday = todayStr(-1);
       state.streak = state.lastPracticeDate === yesterday ? state.streak + 1 : 1;
@@ -1160,6 +1189,7 @@
     state.scores[lessonId] = Math.max(state.scores[lessonId] || 0, score);
     state.history.unshift({
       lessonId,
+      source: latestTranscript ? "Word match" : "Self-rated",
       phrase: phrase.length > 42 ? phrase.slice(0, 40) + "…" : phrase,
       score,
       date: today
@@ -1206,6 +1236,7 @@
       return;
     }
 
+    stopPlayback();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       alert("Microphone access requires HTTPS or localhost in your browser.");
       return;
@@ -1218,6 +1249,7 @@
       return;
     }
 
+    if (mode === "coach") userAudioBlobs.coach = null;
     activeMode = mode;
     isRecording = true;
     latestTranscript = "";
@@ -1249,13 +1281,15 @@
       const capturedLesson = activeLessons[activeLessonIndex];
       mediaRecorder.onstop = async () => {
         const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || "audio/webm" });
-        if (userAudioUrls[mode]) URL.revokeObjectURL(userAudioUrls[mode]);
-        userAudioUrls[mode] = URL.createObjectURL(blob);
+        if (mode !== "coach") {
+          if (userAudioUrls[mode]) URL.revokeObjectURL(userAudioUrls[mode]);
+          userAudioUrls[mode] = URL.createObjectURL(blob);
+        }
         userAudioBlobs[mode] = blob;
         const elapsed = Math.max(1, (Date.now() - recStartTime) / 1000);
         let failed = false;
         if (useWhisper()) {
-          const buttons = ["recordBtn","freeRecordBtn","shadowRecordBtn","nextLessonBtn","prevLessonBtn"];
+          const buttons = ["recordBtn","freeRecordBtn","shadowRecordBtn","nextLessonBtn","prevLessonBtn"].filter(id => !$(id).disabled);
           buttons.forEach(id => $(id).disabled = true);
           try {
             latestTranscript = await transcribeRecording(blob);
@@ -1329,6 +1363,8 @@
   function setMicUI(mode, recording) {
     if (mode === "coach") {
       $("recordBtn").classList.toggle("recording", recording);
+      $("nextLessonBtn").disabled = recording;
+      $("prevLessonBtn").disabled = recording || activeLessonIndex === 0;
       $("micIcon").innerHTML = recording
         ? '<rect x="7" y="7" width="10" height="10" rx="2"/>'
         : '<use href="#icon-mic"/>';
@@ -1356,7 +1392,7 @@
       const lesson = activeLessons[activeLessonIndex];
       $("recordingStatus").textContent = "Tap mic to try again";
       $("resultPanel").classList.remove("hidden");
-      $("playUserAudioBtn").classList.toggle("hidden", !userAudioUrls.coach);
+
 
       if (correctionMode && correctionWord) {
         if (latestTranscript) {
@@ -1384,6 +1420,8 @@
         return;
       }
 
+      studio.take(userAudioBlobs.coach);
+      if ($("tab-practice").classList.contains("active")) $("resultPanel").scrollIntoView({block:"start"});
       if (latestTranscript) {
         $("selfRateRow").classList.add("hidden");
         const { score, tokens } = evaluateAttempt(lesson.phrase, latestTranscript);
@@ -1402,12 +1440,7 @@
       if (isAIConfigured() && userAudioBlobs.coach) {
         analyzeWithAI(lesson, userAudioBlobs.coach, latestTranscript);
       } else {
-        $("aiFeedbackBox").classList.remove("hidden");
-        $("aiFeedbackBox").innerHTML = `
-          <div class="ai-header"><span>✨ AI Pronunciation Coach</span></div>
-          <p class="ai-next-tip"></p>
-        `;
-        $("aiFeedbackBox").querySelector("p").textContent = lesson.tip;
+        $("aiFeedbackBox").classList.add("hidden");
       }
     } else if (mode === "shadow") {
       const passage = DATA.shadowingPassages[activePassageIndex];
@@ -1653,10 +1686,10 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
     const badge = $("scoreBadge");
     badge.className = "score-badge" + (score >= 85 ? "" : score >= 65 ? " warn" : " low");
     $("scoreVerdict").textContent =
-      score >= 90 ? "Excellent clarity!" :
-      score >= 75 ? "Strong! Almost native." :
+      score >= 90 ? "Strong word match" :
+      score >= 75 ? "Nearly every word matched" :
       score >= 55 ? "Good try — check red words" : "Slow down & try again";
-    $("scoreSub").textContent = "Word match · speech recognition";
+    $("scoreSub").textContent = "Word match" + (tokens.some(t => t.status !== "ok") ? " · Tap a missed word to practice" : "");
     renderWordTokens($("wordDiffBox"), tokens);
     updateMissedWords(tokens);
     $("transcriptLine").textContent = transcriptMsg;
@@ -1670,6 +1703,7 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
       $("scoreValue").textContent = score;
       $("scoreBadge").className = "score-badge" + (score >= 85 ? "" : score >= 65 ? " warn" : " low");
       $("scoreVerdict").textContent = "Self-rated";
+      $("scoreSub").textContent = "Your own rating";
       recordProgress(lesson.id, lesson.phrase, score);
       $("selfRateRow").classList.add("hidden");
     });
@@ -1678,10 +1712,11 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
   // Playback buttons
   function playAudio(url) {
     if (!url) return;
-    new Audio(url).play().catch(() => {});
+    stopPlayback();
+    playingAudio = new Audio(url);
+    playingAudio.play().catch(() => {});
   }
 
-  $("playUserAudioBtn").addEventListener("click", () => playAudio(userAudioUrls.coach));
   $("playShadowAudioBtn").addEventListener("click", () => playAudio(userAudioUrls.shadow));
   $("playFreeAudioBtn").addEventListener("click", () => playAudio(userAudioUrls.free));
 
@@ -1946,12 +1981,14 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
         if (nextPhrase === null) return;
         const phrase = nextPhrase.trim();
         if (!phrase) return;
+        state.review = state.review.filter(row => row.id !== item.id);
         item.phrase = phrase;
         saveState();
         renderCustomList();
       });
       row.querySelector(".delete-custom").addEventListener("click", () => {
         state.customLessons = state.customLessons.filter((c) => c.id !== item.id);
+        state.review = state.review.filter(row => row.id !== item.id);
         saveState();
         renderCustomList();
       });
@@ -1967,8 +2004,9 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
 
   // --- Progress Tab ---
   function renderProgress() {
+    studio.progress();
     $("statStreak").textContent = state.streak;
-    $("statTotal").textContent = state.history.length;
+    $("statTotal").textContent = state.attempts;
     const avg = state.history.length
       ? Math.round(state.history.reduce((a, b) => a + b.score, 0) / state.history.length)
       : null;
@@ -1985,7 +2023,7 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
       const row = document.createElement("div");
       row.className = "history-row";
       row.innerHTML = `
-        <span>${escapeHtml(h.phrase)}</span>
+        <span><span dir="auto">${escapeHtml(h.phrase)}</span><small class="attempt-meta">${escapeHtml(h.date)}${h.source ? " · " + escapeHtml(h.source) : ""}</small></span>
         <strong>${h.score}%</strong>
       `;
       hist.appendChild(row);
@@ -1995,6 +2033,7 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
   $("resetProgressBtn").addEventListener("click", () => {
     if (confirm("Reset streaks, scores and history for " + languageName + "?")) {
       state = {
+        goal: state.goal,
         micLang: state.micLang,
         streak: 0,
         lastPracticeDate: null,

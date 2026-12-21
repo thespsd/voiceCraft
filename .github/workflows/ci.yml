@@ -21,9 +21,12 @@ jobs:
           node --check app.js
           node --check languages.js
           node --check speech-worker.js
+          node --check studio.js
+          node --test tests/*.test.js
       - name: Validate required assets
         run: |
           test -f index.html
           test -f styles.css
+          test -f studio.css
           test -f data.js
           test -f manifest.json

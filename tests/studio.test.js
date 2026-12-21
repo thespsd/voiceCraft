@@ -1,0 +1,61 @@
+﻿const test = require("node:test");
+const assert = require("node:assert/strict");
+const {align, logAttempt, migrate} = require("../studio.js");
+
+const date = (n = 0) => new Date(Date.UTC(2026, 11, 20 + n)).toISOString().slice(0, 10);
+const lesson = {id:"demo", phrase:"Hello", focus:"Greeting"};
+const exact = (a,b) => a === b ? 1 : 0;
+
+test("repeated words need separate spoken tokens", () => {
+  const result = align(["go","go","now"],["go","now"],exact);
+  assert.equal(result.score,67);
+  assert.deepEqual(result.tokens.map(t => t.status),["ok","miss","ok"]);
+});
+
+test("aligns in order, allowing fillers and partial credit", () => {
+  assert.equal(align(["red","blue"],["blue","red"],exact).score,50);
+  assert.equal(align(["はい","いいえ"],["はい","ええと","いいえ"],exact).score,100);
+  assert.equal(align(["rice"],["rise"],() => .75).tokens[0].status,"close");
+  assert.equal(align(["word"],[],exact).score,0);
+  assert.equal(align([],[],exact).score,0);
+});
+
+test("review advances after success and resets after a difficult phrase", () => {
+  const state = {history:[]};
+  let day = 0;
+  const practiceDate = (offset = 0) => date(day + offset);
+  for (const gap of [1,3,7,14,30,30]) {
+    assert.equal(logAttempt(state,lesson,85,practiceDate),gap);
+    assert.equal(state.review[0].due,practiceDate(gap));
+    day += gap;
+  }
+  assert.equal(logAttempt(state,lesson,84,practiceDate),0);
+  assert.equal(state.review.length,1);
+  assert.equal(state.attempts,7);
+  assert.equal(state.days[practiceDate()],1);
+});
+
+test("extra repetitions before the next review do not advance the interval", () => {
+  const state = {history:[]};
+  for (let i=0; i<6; i++) assert.equal(logAttempt(state,lesson,95,date),1);
+  assert.equal(state.review[0].level,1);
+  assert.equal(state.review[0].due,date(1));
+  assert.equal(state.attempts,6);
+});
+
+test("migration uses the larger daily count and remains idempotent", () => {
+  const state = {history:[{date:date()},{date:date(-1)}],lastPracticeDate:date(),dailyCount:30};
+  migrate(state);
+  migrate(state);
+  assert.equal(state.attempts,31);
+  logAttempt(state,lesson,70,date);
+  assert.equal(state.attempts,32);
+  assert.equal(state.days[date()],31);
+});
+
+test("recent review storage is bounded without capping attempt totals", () => {
+  const state = {history:[]};
+  for (let i=0; i<165; i++) logAttempt(state,{...lesson,id:String(i)},80,date);
+  assert.equal(state.review.length,150);
+  assert.equal(state.attempts,165);
+});
