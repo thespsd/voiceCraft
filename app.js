@@ -53,7 +53,6 @@
   const AI_CONFIG_STORAGE = "voicecraft_ai_config";
   const THEME_STORAGE = "voicecraft_theme";
   const VOICE_STORAGE = "voicecraft_voice" + suffix;
-  const VOICE_FILTER_STORAGE = "voicecraft_voice_filter";
   let DATA;
   const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 
@@ -156,7 +155,7 @@
   function describeVoice(code) {
     const voices = languageVoices(code);
     const exact = voices.some(v => v.lang.replaceAll("_","-").toLowerCase() === code.toLowerCase());
-    $("voiceInfo").textContent = exact ? "Reading voice available on this device." :
+    $("voiceInfo").textContent = code === "en-US" ? "Open the speaker button to preview 20 American English readers." : exact ? "Reading voice available on this device." :
       voices.length ? "A reading voice is available in another regional accent." :
       "No matching voice detected. Add a reading voice in your device’s speech settings for playback.";
   }
@@ -344,6 +343,7 @@
     return exact.length ? exact : voices.filter(v => v.lang.split(/[-_]/)[0].toLowerCase() === code.split("-")[0]);
   }
   function friendlyVoiceName(voice) {
+    if (!voice) return "";
     return voice.name
       .replace(/Microsoft|Google|Apple|Natural|Online|Desktop/g, "")
       .replace(/\s+/g, " ")
@@ -352,10 +352,10 @@
 
   function getVoiceGender(voice) {
     const name = `${voice.name || ""} ${voice.voiceURI || ""}`.toLowerCase();
-    if (/female|woman|samantha|victoria|ava|allison|susan|zira|jenny|aria|sara|ana|hazel|michelle|karen|serena|tessa|moira|fiona|veena|raveena|julia|emma|olivia|amy|alice|natalie|claire|linda/.test(name)) {
+    if (/\b(female|woman|samantha|victoria|ava|allison|susan|zira|jenny|aria|sara|ana|hazel|michelle|karen|serena|tessa|moira|fiona|veena|raveena|julia|emma|olivia|amy|alice|natalie|claire|linda|jane|nancy|amber|ashley|cora|elizabeth|monica)\b/.test(name)) {
       return "women";
     }
-    if (/male|man|daniel|david|mark|james|alex|tom|ryan|fred|george|richard|aaron|guy|jack|christopher|noah/.test(name)) {
+    if (/\b(male|man|daniel|david|mark|james|alex|tom|ryan|fred|george|richard|aaron|guy|jack|christopher|noah|andrew|brandon|brian|eric|jason|roger|steffan|tony|davis|jacob|matthew|nathan|evan)\b/.test(name)) {
       return "men";
     }
     return "other";
@@ -370,97 +370,19 @@
       null;
   }
 
-  function populateVoicePicker() {
-    const voices = languageVoices();
-    const select = $("voiceSelect");
-    const selected = getSelectedVoice();
-    const filter = localStorage.getItem(VOICE_FILTER_STORAGE) || "all";
-
-    document.querySelectorAll(".voice-filter").forEach((button) => {
-      button.classList.toggle("active", button.dataset.voiceFilter === filter);
-    });
-
-    const filtered = filter === "all"
-      ? [...voices].sort((a, b) =>
-          Number(getVoiceGender(b) === "women") - Number(getVoiceGender(a) === "women")
-        )
-      : voices.filter((voice) => getVoiceGender(voice) === filter);
-
-    const women = filtered.filter((voice) => getVoiceGender(voice) === "women");
-    const men = filtered.filter((voice) => getVoiceGender(voice) === "men");
-    const other = filtered.filter((voice) => getVoiceGender(voice) === "other");
-
-    const optionGroup = (label, group) => group.length
-      ? `<optgroup label="${label}">${group.map((voice) =>
-          `<option value="${escapeHtml(voice.name)}">${escapeHtml(friendlyVoiceName(voice))}</option>`
-        ).join("")}</optgroup>`
-      : "";
-
-    select.innerHTML =
-      optionGroup("Women voices", women) +
-      optionGroup("Men voices", men) +
-      optionGroup("Other voices", other);
-
-    if (selected) {
-      select.value = selected.name;
-      $("currentVoiceName").textContent = friendlyVoiceName(selected);
-    } else {
-      $("currentVoiceName").textContent = "No matching voice detected";
+  const readers = createReaders({
+    $, locale, key: VOICE_STORAGE, devices: languageVoices, deviceVoice: getSelectedVoice,
+    deviceName: friendlyVoiceName, gender: getVoiceGender,
+    previewText: () => DATA.categories[0]?.lessons[0]?.phrase || languageName,
+    pausePlayback: () => {
+      stopRepeatLoop();
+      stopPassageLoop();
+      stopPlayback();
     }
-  }
-
-  function openVoicePicker() {
-    populateVoicePicker();
-    $("voicePicker").classList.remove("hidden");
-  }
-
-  function cycleNextVoice() {
-    const filter = localStorage.getItem(VOICE_FILTER_STORAGE) || "all";
-    const available = languageVoices();
-    const voices = filter === "all"
-      ? available
-      : available.filter((voice) => getVoiceGender(voice) === filter);
-    if (!voices.length) {
-      populateVoicePicker();
-      return;
-    }
-    const selected = getSelectedVoice();
-    const currentIndex = voices.findIndex((voice) => voice.name === selected?.name);
-    const next = voices[(currentIndex + 1) % voices.length];
-    localStorage.setItem(VOICE_STORAGE, next.name);
-    populateVoicePicker();
-    speakText(DATA.categories[0]?.lessons[0]?.phrase || languageName, 0.92);
-  }
-
-  $("closeVoicePickerBtn").addEventListener("click", () => {
-    $("voicePicker").classList.add("hidden");
   });
-  $("voiceSetupBtn").addEventListener("click", openVoicePicker);
-
-  $("nextVoiceBtn").addEventListener("click", cycleNextVoice);
-
-  document.querySelectorAll(".voice-filter").forEach((button) => {
-    button.addEventListener("click", () => {
-      const filter = button.dataset.voiceFilter;
-      localStorage.setItem(VOICE_FILTER_STORAGE, filter);
-      populateVoicePicker();
-      const selected = getSelectedVoice();
-      if (selected) speakText(DATA.categories[0]?.lessons[0]?.phrase || languageName, 0.92);
-    });
+  window.speechSynthesis?.addEventListener("voiceschanged", () => {
+    if ($("languageDialog").open && draftLocale()) describeVoice(draftLocale());
   });
-
-  $("voiceSelect").addEventListener("change", () => {
-    localStorage.setItem(VOICE_STORAGE, $("voiceSelect").value);
-    populateVoicePicker();
-    speakText(DATA.categories[0]?.lessons[0]?.phrase || languageName, 0.92);
-  });
-
-  if ("speechSynthesis" in window) {
-    window.speechSynthesis.onvoiceschanged = () => {
-      populateVoicePicker();
-      if ($("languageDialog").open && draftLocale()) describeVoice(draftLocale());
-    };
-  }
 
   function applyTheme(theme) {
     document.documentElement.dataset.theme = theme;
@@ -753,14 +675,14 @@
   let playingAudio;
   function stopPlayback() {
     playingAudio?.pause();
-    window.speechSynthesis?.cancel();
+    readers.stop();
   }
   const studio = PracticeStudio.mount({
     $, current: () => state, date: todayStr, speak: speakText, language, locale,
     normalize: normalizeWords, save: saveState, play: playAudio,
     name: languageName, starters: starters[language], connected: isAIConfigured, ask: askAIText,
     canDictate: () => Boolean(SpeechRecognitionAPI && !useWhisper()), recognition: createRecognition,
-    hasVoice: () => languageVoices().length > 0, pool: () => curriculum().categories.flatMap(cat => cat.lessons),
+    stopPlayback, hasVoice: () => readers.hasReader() || languageVoices().length > 0, pool: () => curriculum().categories.flatMap(cat => cat.lessons),
     lesson: () => activeLessons[activeLessonIndex],
     start: category => {
       document.querySelector('[data-tab="practice"]').click();
@@ -781,6 +703,7 @@
       document.querySelectorAll(".tab-view").forEach((v) => v.classList.remove("active"));
       $(`tab-${tab}`).classList.add("active");
       if (tab !== "practice") stopRepeatLoop();
+      if (tab !== "fluency") stopPassageLoop();
       if (tab === "practice" && $("coachView").classList.contains("hidden")) renderCategories();
       if (tab === "fluency") {
         DATA = curriculum();
@@ -792,21 +715,9 @@
   });
 
   // --- Speech Synthesis (Selected practice language) ---
-  function speakText(text, rate = 1.0) {
+  function speakText(text, rate = 1.0, done) {
     playingAudio?.pause();
-    if (!("speechSynthesis" in window)) {
-      alert("Text-to-speech is not supported in this browser.");
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = locale;
-    utter.rate = rate;
-
-    const selected = getSelectedVoice();
-    if (selected) utter.voice = selected;
-
-    window.speechSynthesis.speak(utter);
+    return readers.speak(text, rate, done);
   }
 
   // --- Category List & Daily Goal ---
@@ -980,8 +891,8 @@
   function returnToPreviousScreen() {
     if ($("practiceDialog").open) return $("practiceDialog").close();
     if ($("languageDialog").open) return $("languageDialog").close();
-    if (!$("voicePicker").classList.contains("hidden")) {
-      $("voicePicker").classList.add("hidden");
+    if ($("voicePicker").open) {
+      $("voicePicker").close();
       return;
     }
     if (!$("aiModal").classList.contains("hidden")) {
@@ -1006,7 +917,7 @@
       document.querySelector('[data-tab="practice"]').click();
       return;
     }
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    stopPlayback();
   }
 
   $("backToCategoriesBtn").addEventListener("click", returnToPreviousScreen);
@@ -1265,6 +1176,8 @@
       return;
     }
 
+    stopRepeatLoop();
+    stopPassageLoop();
     stopPlayback();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       alert("Microphone access requires HTTPS or localhost in your browser.");
@@ -1642,7 +1555,8 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
 
   function stopRepeatLoop() {
     if (repeatLoopTimer) {
-      window.clearInterval(repeatLoopTimer);
+      window.clearTimeout(repeatLoopTimer);
+      stopPlayback();
       repeatLoopTimer = null;
     }
     $("autoRepeatBtn").textContent = "🔁 Repeat Loop";
@@ -1761,10 +1675,13 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
       return;
     }
     if (!correctionWord) return;
-    speakText(correctionWord, 0.75);
-    repeatLoopTimer = window.setInterval(() => {
-      if (correctionMode && correctionWord) speakText(correctionWord, 0.75);
-    }, 2200);
+    const repeat = () => {
+      repeatLoopTimer = -1;
+      speakText(correctionWord, .75, () => {
+        if (repeatLoopTimer && correctionMode) repeatLoopTimer = setTimeout(repeat, 1200);
+      });
+    };
+    repeat();
     $("autoRepeatBtn").textContent = "⏹ Stop Repeat";
   });
 
@@ -1876,14 +1793,16 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
     speakText(DATA.shadowingPassages[activePassageIndex].text, 0.68);
   });
 
-  $("repeatPassageBtn").addEventListener("click", () => {
-    if (passageRepeatTimer) {
-      window.clearTimeout(passageRepeatTimer);
-      passageRepeatTimer = null;
-      $("repeatPassageBtn").innerHTML = '<svg class="icon"><use href="#icon-repeat"/></svg> Repeat 3 times';
-      return;
-    }
+  function stopPassageLoop() {
+    if (!passageRepeatTimer) return;
+    clearTimeout(passageRepeatTimer);
+    passageRepeatTimer = null;
+    stopPlayback();
+    $("repeatPassageBtn").innerHTML = '<svg class="icon"><use href="#icon-repeat"/></svg> Repeat 3 times';
+  }
 
+  $("repeatPassageBtn").addEventListener("click", () => {
+    if (passageRepeatTimer) return stopPassageLoop();
     const text = DATA.shadowingPassages[activePassageIndex].text;
     let remaining = 3;
     const playRound = () => {
@@ -1894,8 +1813,10 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
       }
       remaining--;
       $("repeatPassageBtn").innerHTML = `<svg class="icon"><use href="#icon-repeat"/></svg> Round ${3 - remaining} of 3`;
-      speakText(text, 0.72);
-      passageRepeatTimer = window.setTimeout(playRound, 9000);
+      passageRepeatTimer = -1;
+      speakText(text, .72, () => {
+        if (passageRepeatTimer) passageRepeatTimer = setTimeout(playRound, 900);
+      });
     };
     playRound();
   });

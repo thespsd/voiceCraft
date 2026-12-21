@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css?v=studio-4" />
-  <link rel="stylesheet" href="studio.css?v=5" />
+  <link rel="stylesheet" href="studio.css?v=6" />
 </head>
 <body>
   <svg aria-hidden="true" width="0" height="0" style="position:absolute">
@@ -31,28 +31,44 @@
     <symbol id="icon-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
     <symbol id="icon-fire" viewBox="0 0 24 24"><path d="M12 22c4.4 0 7-3 7-7 0-3-1.5-5.5-4-8-.3 3-2 4-3.5 5.5C10 14 8.5 11.5 9.5 7 6 9.5 5 12.5 5 15c0 4 3 7 7 7Z"/></symbol>
   </svg>
-  <div id="voicePicker" class="voice-picker hidden" role="dialog" aria-label="Choose a voice">
+  <dialog id="voicePicker" class="voice-picker" aria-label="Choose a reading voice">
     <div class="voice-picker-head">
       <div>
-        <span class="voice-picker-label">Reading voice</span>
+        <span class="voice-picker-label">Current reader</span>
         <strong id="currentVoiceName">Automatic</strong>
       </div>
       <button id="closeVoicePickerBtn" class="voice-icon-btn" type="button" aria-label="Close voice choices">
         <svg class="icon"><use href="#icon-close"/></svg>
       </button>
     </div>
+    <div class="reader-source" id="readerSource">
+      <button type="button" id="usReaders">American · 20</button>
+      <button type="button" id="deviceReaders">Device voices</button>
+    </div>
     <div id="voiceFilterGroup" class="voice-filter-group" role="group" aria-label="Filter reading voices">
       <button type="button" class="voice-filter active" data-voice-filter="all">All</button>
       <button type="button" class="voice-filter" data-voice-filter="women">Women</button>
       <button type="button" class="voice-filter" data-voice-filter="men">Men</button>
     </div>
-    <div class="voice-picker-controls">
-      <select id="voiceSelect" class="voice-select" aria-label="Select voice"></select>
-      <button id="nextVoiceBtn" class="voice-icon-btn" type="button" title="Try next voice" aria-label="Try next voice">
-        <svg class="icon"><use href="#icon-repeat"/></svg>
-      </button>
+    <select id="voiceSelect" class="voice-select" aria-label="Select voice"></select>
+    <div class="preview-controls">
+      <button id="prevVoiceBtn" type="button" aria-label="Preview previous voice">←</button>
+      <button id="previewVoiceBtn" type="button">▶ Preview</button>
+      <button id="nextVoiceBtn" type="button" aria-label="Preview next voice">→</button>
     </div>
-  </div>
+    <div class="tone-control">
+      <label for="readerStyle">Delivery</label>
+      <select id="readerStyle" class="voice-select">
+        <option value="gentle">Gentle · slower, softer</option>
+        <option value="soft">Soft · normal pace</option>
+        <option value="normal">Natural · full volume</option>
+      </select>
+    </div>
+    <p id="readerHelp" class="provider-help"></p>
+    <p id="readerStatus" role="status"></p>
+    <button id="useReader" class="action-btn primary full-width">Use voice</button>
+  </dialog>
+  <div id="readerNotice" class="hidden" role="status"></div>
   <div class="app-shell">
     <!-- Top Header -->
     <header class="top-bar">
@@ -577,7 +593,8 @@
   </dialog>
   <script src="data.js"></script>
   <script src="languages.js?v=languages-1"></script>
-  <script src="studio.js?v=5"></script>
-  <script src="app.js?v=studio-5"></script>
+  <script src="studio.js?v=6"></script>
+  <script src="readers.js?v=1"></script>
+  <script src="app.js?v=readers-1"></script>
 </body>
 </html>

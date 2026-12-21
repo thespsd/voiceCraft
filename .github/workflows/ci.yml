@@ -22,6 +22,8 @@ jobs:
           node --check languages.js
           node --check speech-worker.js
           node --check studio.js
+          node --check readers.js
+          node --check reader-worker.js
           node --test tests/*.test.js
       - name: Validate required assets
         run: |

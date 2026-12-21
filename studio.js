@@ -65,7 +65,7 @@ const PracticeStudio = (() => {
     let generation = 0;
     let voiceInput;
     function stopVoice() {
-      window.speechSynthesis?.cancel();
+      api.stopPlayback();
       voiceInput?.abort();
       voiceInput = null;
     }
