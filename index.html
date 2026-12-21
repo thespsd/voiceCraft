@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b1020" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=ai-save-close-1" />
+  <link rel="stylesheet" href="styles.css?v=studio-2" />
 </head>
 <body>
   <svg aria-hidden="true" width="0" height="0" style="position:absolute">
@@ -86,8 +86,8 @@
           <div class="hero-card">
             <div class="hero-top">
               <div>
-                <p class="eyebrow">AMERICAN ENGLISH PRACTICE</p>
-                <h1 class="hero-title">Speak with confidence</h1>
+                <p class="eyebrow">DAILY GOAL · 5 ATTEMPTS</p>
+                <h1 class="hero-title" id="dailyTitle">Today’s practice</h1>
               </div>
               <div class="ring-wrap">
                 <svg class="progress-ring" width="60" height="60" viewBox="0 0 60 60">
@@ -97,8 +97,16 @@
                 <span id="dailyGoalText" class="ring-text">0/5</span>
               </div>
             </div>
-            <p class="hero-sub">Coach and speech recognition are focused on clear American English (en-US).</p>
+            <p class="hero-sub" id="dailyFocus"></p>
+            <button id="startDaily">Start practice →</button>
           </div>
+
+          <form id="scenario">
+            <label for="topic"><svg class="icon"><use href="#icon-spark"/></svg> Create an AI lesson</label>
+            <div><input id="topic" required maxlength="120" placeholder="Try a job interview" />
+            <button id="buildLesson">Create</button></div>
+            <small id="buildStatus" role="status"></small>
+          </form>
 
           <div class="section-header">
             <h2>Pronunciation Studio</h2>
@@ -224,7 +232,7 @@
                 </div>
               </div>
 
-              <!-- AI Pronunciation Feedback (BoldVoice-style) -->
+              <!-- AI Pronunciation Feedback -->
               <div id="aiFeedbackBox" class="ai-feedback-box hidden"></div>
 
               <!-- Self-rating fallback / confirmation -->
@@ -455,7 +463,7 @@
         </button>
       </div>
       <p class="tip-body">
-        Enable real-time AI audio coaching (like BoldVoice) that listens to your actual voice recording, detects Indian→American accent patterns (Flap T, V/W, R, TH, vowel glides), and tells you exactly how to fix each word.
+        Gemini receives your practice recordings for audio feedback. Other providers receive text only. AI lessons send your topic to the selected provider. Keys are saved in this browser. Provider fees may apply.
       </p>
       <label class="modal-label" for="aiProviderSelect">Choose AI Provider</label>
       <div class="ai-provider-grid" role="radiogroup" aria-label="AI provider">
@@ -500,6 +508,6 @@
   </div>
 
   <script src="data.js"></script>
-  <script src="app.js?v=ai-save-close-1"></script>
+  <script src="app.js?v=studio-2"></script>
 </body>
 </html>

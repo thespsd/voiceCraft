@@ -9,7 +9,11 @@
   const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 
   // --- Persistent State ---
-  const todayStr = () => new Date().toISOString().slice(0, 10);
+  const todayStr = (offset = 0) => {
+    const date = new Date();
+    date.setDate(date.getDate() + offset);
+    return [date.getFullYear(), String(date.getMonth()+1).padStart(2,"0"), String(date.getDate()).padStart(2,"0")].join("-");
+  };
 
   function loadState() {
     try {
@@ -234,8 +238,8 @@
     },
     openai: {
       endpoint: "https://api.openai.com/v1",
-      model: "gpt-4o-audio-preview",
-      help: "Use a multimodal audio model or another OpenAI-compatible /chat/completions endpoint.",
+      model: "gpt-4o-mini",
+      help: "Use a text model with an OpenAI-compatible /chat/completions endpoint.",
       links: [
         ["Get OpenAI API key", "https://platform.openai.com/api-keys"],
         ["OpenAI API reference", "https://platform.openai.com/docs/api-reference"]
@@ -273,6 +277,7 @@
     const enabled = isAIConfigured();
     $("aiStatusLabel").textContent = enabled ? "AI Ready" : "AI Setup";
     $("aiSettingsBtn").classList.toggle("active", enabled);
+    $("buildStatus").textContent = enabled ? "Get three phrases with speaking tips." : "Connect a provider in AI Setup. Daily practice is free to use.";
   }
 
   function updateAIProviderFields() {
@@ -488,6 +493,7 @@
   document.querySelectorAll(".nav-item").forEach((btn) => {
     btn.addEventListener("click", () => {
       const tab = btn.dataset.tab;
+      window.scrollTo(0, 0);
       document.querySelectorAll(".nav-item").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       document.querySelectorAll(".tab-view").forEach((v) => v.classList.remove("active"));
@@ -515,7 +521,50 @@
   }
 
   // --- Category List & Daily Goal ---
+  $("scenario").addEventListener("submit", async event => {
+    event.preventDefault();
+    const topic = $("topic").value.trim();
+    if (!topic || $("buildLesson").disabled) return;
+    if (!isAIConfigured()) return $("aiSettingsBtn").click();
+    $("buildLesson").disabled = true;
+    $("buildStatus").textContent = "Writing three practice phrases…";
+    try {
+      const text = await askAIText(
+        'Write three short, natural American English sentences for this situation: ' + JSON.stringify(topic) +
+        '. Return only a JSON array of three objects with string fields phrase, focus (sound or rhythm), tip (specific mouth or stress instruction).'
+      );
+      const rows = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/gi, ""));
+      if (!Array.isArray(rows) || rows.length !== 3 ||
+          !rows.every(row => ["phrase","focus","tip"].every(key => typeof row?.[key] === "string" && row[key].trim()))) {
+        throw new Error("Incomplete lesson");
+      }
+      const id = Date.now();
+      const lessons = rows.map(({phrase, focus, tip}, index) => ({
+        id: "scenario-" + id + "-" + index, phrase, focus, tip, ipa: "", syllables: phrase.split(/\s+/)
+      }));
+      $("buildStatus").textContent = "Lesson ready. Choose Create for a fresh set.";
+      document.querySelector('[data-tab="practice"]').click();
+      openCategory({badge: "AI lesson", title: topic, lessons});
+    } catch {
+      $("buildStatus").textContent = "Couldn’t create a lesson. Check the connection in AI Setup and try again.";
+    } finally {
+      $("buildLesson").disabled = false;
+    }
+  });
+
   function renderCategories() {
+    if (state.lastPracticeDate !== todayStr()) state.dailyCount = 0;
+    const pool = DATA.categories.flatMap(cat => cat.lessons);
+    const recent = state.history.map(item => item.lessonId);
+    // Revisit unfinished lessons first, rotating away from the most recent attempts.
+    const priority = item => ((state.scores[item.id] || 0) >= 85 ? 100 : 0) +
+      (recent.includes(item.id) ? recent.length - recent.indexOf(item.id) : 0);
+    const remaining = DAILY_GOAL - state.dailyCount;
+    const lessons = pool.sort((a,b) => priority(a) - priority(b)).slice(0, remaining > 0 ? remaining : DAILY_GOAL);
+    $("dailyTitle").textContent = remaining <= 0 ? "Daily goal reached" : state.dailyCount ? "Keep going" : "Today’s practice";
+    $("dailyFocus").textContent = "Up next · " + lessons[0].focus;
+    $("startDaily").textContent = (remaining <= 0 ? "Extra practice" : state.dailyCount ? "Continue practice" : "Start practice") + " →";
+    $("startDaily").onclick = () => openCategory({title:"Daily practice", badge:"Daily practice", lessons});
     const masteredCount = Object.values(state.scores).filter((s) => s >= 85).length;
     $("totalMasteredLabel").textContent = `${masteredCount} mastered`;
     $("streakCount").textContent = state.streak;
@@ -645,6 +694,8 @@
   }, { passive: true });
 
   function renderLesson() {
+    window.scrollTo(0, 0);
+    $("aiPhrasePanel").classList.add("hidden");
     const lesson = activeLessons[activeLessonIndex];
     $("lessonCounter").textContent = `${activeLessonIndex + 1} / ${activeLessons.length}`;
     $("coachBadge").textContent = activeCategory.badge || activeCategory.title;
@@ -834,7 +885,7 @@
   function recordProgress(lessonId, phrase, score) {
     const today = todayStr();
     if (state.lastPracticeDate !== today) {
-      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      const yesterday = todayStr(-1);
       state.streak = state.lastPracticeDate === yesterday ? state.streak + 1 : 1;
       state.lastPracticeDate = today;
       state.dailyCount = 0;
@@ -842,6 +893,7 @@
     state.dailyCount += 1;
     state.scores[lessonId] = Math.max(state.scores[lessonId] || 0, score);
     state.history.unshift({
+      lessonId,
       phrase: phrase.length > 42 ? phrase.slice(0, 40) + "…" : phrase,
       score,
       date: today
@@ -1068,8 +1120,9 @@
         $("aiFeedbackBox").classList.remove("hidden");
         $("aiFeedbackBox").innerHTML = `
           <div class="ai-header"><span>✨ AI Pronunciation Coach</span></div>
-          <p class="ai-next-tip">Tap <strong>✨ AI Setup</strong> at the top to enable BoldVoice-style audio analysis of your exact pronunciation.</p>
+          <p class="ai-next-tip"></p>
         `;
+        $("aiFeedbackBox").querySelector("p").textContent = lesson.tip;
       }
     } else if (mode === "shadow") {
       const passage = DATA.shadowingPassages[activePassageIndex];
@@ -1131,10 +1184,15 @@
     box.innerHTML = `<div class="ai-header"><span>✨ AI Coach</span><span>Listening to your audio…</span></div>`;
 
     try {
-      const base64Audio = await blobToBase64(audioBlob);
+      const audioEnabled = config.provider === "gemini";
+      const base64Audio = audioEnabled ? await blobToBase64(audioBlob) : null;
       const cleanMime = (audioBlob.type || "audio/webm").split(";")[0];
 
-      const prompt = `You are an expert American English pronunciation coach (like BoldVoice) helping an Indian English speaker sound naturally American.
+      const prompt = !audioEnabled ? `Coach American English pronunciation using text only.
+Target: ${lesson.phrase}. Focus: ${lesson.focus}. Transcript: ${transcriptHint || "unavailable"}.
+Never claim to hear audio or score pronunciation. Return only JSON with a nextTip string
+and corrections array of {word, sound, issue, fix} for potential challenges.` :
+      `You are an expert American English pronunciation coach.
 Listen carefully to the attached audio recording where the user is trying to say:
 "${lesson.phrase}"
 Focus area: ${lesson.focus}
@@ -1205,7 +1263,7 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
             response_format: { type: "json_object" },
             messages: [
               { role: "system", content: "You are an expert American English pronunciation coach." },
-              { role: "user", content: `${prompt}\n\nAudio analysis is unavailable; judge from the speech-to-text text and phrase.` }
+              { role: "user", content: prompt }
             ]
           })
         });
@@ -1217,14 +1275,9 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
       const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
       const ai = JSON.parse(cleaned);
 
-      if (typeof ai.score === "number") {
-        $("scoreValue").textContent = ai.score;
-        const badge = $("scoreBadge");
-        badge.className = "score-badge" + (ai.score >= 85 ? "" : ai.score >= 65 ? " warn" : " low");
-        $("scoreSub").textContent = "AI Acoustic American Accent Score";
-        $("selfRateRow").classList.add("hidden");
-        recordProgress(lesson.id, lesson.phrase, ai.score);
-      }
+      if (userAudioBlobs.coach !== audioBlob || activeLessons[activeLessonIndex] !== lesson) return;
+      const audioScore = audioEnabled && Number.isFinite(ai.score) && ai.score >= 0 && ai.score <= 100
+        ? " · " + Math.round(ai.score) + "/100" : "";
 
       const corrHtml = (ai.corrections || []).map((c) => `
         <div class="ai-corr-item">
@@ -1241,7 +1294,7 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
       box.innerHTML = `
         <div class="ai-header">
           <span><svg class="icon"><use href="#icon-spark"/></svg> AI Pronunciation Coach</span>
-          <span>${escapeHtml(config.provider === "gemini" ? "Gemini Audio" : config.provider === "ollama" ? "Ollama Local" : "External AI")}</span>
+          <span>${audioEnabled ? "Gemini audio" + audioScore : "Text tips"}</span>
         </div>
         ${ai.strength ? `<p class="ai-strength">✓ ${escapeHtml(ai.strength)}</p>` : ""}
         <div class="ai-correction-list">${corrHtml}</div>
@@ -1251,6 +1304,7 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
         button.addEventListener("click", () => openCorrectionPractice(button.dataset.aiWord));
       });
     } catch (err) {
+      if (userAudioBlobs.coach !== audioBlob || activeLessons[activeLessonIndex] !== lesson) return;
       box.innerHTML = `
         <div class="ai-header"><span>✨ AI Coach</span></div>
         <p class="ai-next-tip">Could not reach ${escapeHtml(config.provider)} AI (${escapeHtml(err.message)}). Check the endpoint, model, and key in ✨ AI Setup.</p>
@@ -1373,7 +1427,7 @@ Keep corrections to the top 1-3 most impactful items. If pronunciation was near-
       score >= 90 ? "Excellent clarity!" :
       score >= 75 ? "Strong! Almost native." :
       score >= 55 ? "Good try — check red words" : "Slow down & try again";
-    $("scoreSub").textContent = "American English mic • Tested against en-US";
+    $("scoreSub").textContent = "Word match · speech recognition";
     renderWordTokens($("wordDiffBox"), tokens);
     updateMissedWords(tokens);
     $("transcriptLine").textContent = transcriptMsg;
