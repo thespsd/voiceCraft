@@ -431,8 +431,8 @@ const PracticeStudio = (() => {
       $("savePhrase").disabled = exists;
     }
     $("savePhrase").onclick = () => {
-      const {phrase, tip} = api.lesson();
-      current().customLessons.unshift({id:"custom-"+Date.now(),phrase,tip});
+      const {id, phrase, tip} = api.lesson();
+      current().customLessons.unshift({id:id.startsWith("quick-") ? id : "custom-"+Date.now(),phrase,tip});
       save();
       saveLabel();
     };

@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css?v=studio-4" />
-  <link rel="stylesheet" href="studio.css?v=4" />
+  <link rel="stylesheet" href="studio.css?v=5" />
 </head>
 <body>
   <svg aria-hidden="true" width="0" height="0" style="position:absolute">
@@ -149,12 +149,21 @@
               <strong>Review</strong><small id="dueCount">Your phrases</small>
             </button>
           </div>
-          <form id="scenario">
-            <label for="topic"><svg class="icon"><use href="#icon-spark"/></svg> Create an AI lesson</label>
-            <div><input id="topic" required maxlength="120" placeholder="Try a job interview" />
-            <button id="buildLesson">Create</button></div>
-            <small id="buildStatus" role="status"></small>
-          </form>
+          <div class="practice-entry">
+            <form id="quickPractice">
+              <label for="practiceText"><svg class="icon"><use href="#icon-mic"/></svg> Practice your own words</label>
+              <div>
+                <input id="practiceText" dir="auto" required maxlength="400" placeholder="Word, line or sentence" enterkeyhint="go" />
+                <button id="practiceNow" type="submit">Practice</button>
+              </div>
+            </form>
+            <form id="scenario">
+              <label for="topic"><svg class="icon"><use href="#icon-spark"/></svg> Create an AI lesson</label>
+              <div><input id="topic" required maxlength="120" placeholder="Try a job interview" />
+              <button id="buildLesson">Create</button></div>
+              <small id="buildStatus" role="status"></small>
+            </form>
+          </div>
 
           <div class="section-header">
             <h2>Practice library</h2>
@@ -568,7 +577,7 @@
   </dialog>
   <script src="data.js"></script>
   <script src="languages.js?v=languages-1"></script>
-  <script src="studio.js?v=4"></script>
-  <script src="app.js?v=studio-4"></script>
+  <script src="studio.js?v=5"></script>
+  <script src="app.js?v=studio-5"></script>
 </body>
 </html>

@@ -143,3 +143,31 @@ body:has(dialog[open]) { overflow:hidden; }
 #practiceBody button:focus-visible { outline-offset:1px; }
 .attempt-meta { display:block; margin-top:5px; font-size:.76rem; color:var(--muted); }
 .history-row { gap:12px; overflow-wrap:anywhere; }
+.practice-entry {
+  min-width:0; padding:16px; margin-bottom:20px; background:var(--surface);
+  border:1px solid var(--border); border-radius:var(--radius);
+}
+.practice-entry:focus-within { border-color:#9286ff; }
+.practice-entry #scenario {
+  background:transparent; margin:14px 0 0; padding:14px 0 0; border:0;
+  border-top:1px solid var(--border); border-radius:0;
+}
+#quickPractice label { display:flex; gap:9px; align-items:center; font-size:.95rem; font-weight:700; }
+#quickPractice .icon { color:var(--mint-ink); }
+#quickPractice div { display:flex; gap:9px; margin-top:12px; }
+#practiceText {
+  flex:1; min-width:0; padding:12px; border:1px solid var(--border);
+  background:var(--bg); color:var(--text); font-size:16px; border-radius:12px;
+}
+#practiceText::placeholder { color:var(--muted); }
+#practiceNow, #buildLesson { min-width:88px; padding:0 12px; }
+#practiceNow {
+  min-height:46px; background:#087260; color:white; cursor:pointer;
+  font-size:.94rem; font-weight:700; border:0; border-radius:13px;
+}
+@media(min-width:720px) { .practice-entry { margin:0; } }
+@media(max-width:380px) {
+  .practice-entry { padding:12px; }
+  #practiceNow, #buildLesson { min-width:76px; padding:0 8px; font-size:.86rem; }
+  #practiceText, #topic { padding-inline:8px; }
+}

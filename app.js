@@ -810,12 +810,40 @@
   }
 
   // --- Category List & Daily Goal ---
+  const practiceText = $("practiceText");
+  practiceText.lang = locale;
+  practiceText.addEventListener("input", () => practiceText.setCustomValidity(""));
+  $("quickPractice").addEventListener("submit", event => {
+    event.preventDefault();
+    const phrase = practiceText.value.trim();
+    const words = normalizeWords(phrase);
+    if (!words.length) {
+      practiceText.setCustomValidity("Enter at least one word or number.");
+      practiceText.reportValidity();
+      return;
+    }
+    const saved = state.customLessons.find(item => item.phrase === phrase);
+    const previous = state.review.find(item => item.id.startsWith("quick-") && item.phrase === phrase);
+    practiceText.blur();
+    openCategory({
+      title: "Quick practice", badge: "Quick practice",
+      lessons: [{
+        id: saved?.id || previous?.id || "quick-" + Date.now(),
+        phrase, focus: languageName, syllables: words.length > 1 ? words : [],
+        tip: saved?.tip || (words.length === 1
+          ? "Listen slowly, then repeat the word twice. Compare your first and latest recordings."
+          : "Tap any word to hear it slowly. Then record the whole line and compare the rhythm.")
+      }]
+    });
+  });
+
   $("scenario").addEventListener("submit", async event => {
     event.preventDefault();
     const topic = $("topic").value.trim();
     if (!topic || $("buildLesson").disabled) return;
     if (!isAIConfigured()) return $("aiSettingsBtn").click();
     $("buildLesson").disabled = true;
+    $("practiceNow").disabled = true;
     $("buildStatus").textContent = "Writing three practice phrases…";
     try {
       const text = await askAIText(
@@ -842,6 +870,7 @@
       $("buildStatus").textContent = "Couldn’t create a lesson. Check the connection in AI and try again.";
     } finally {
       $("buildLesson").disabled = false;
+      $("practiceNow").disabled = false;
     }
   });
 
