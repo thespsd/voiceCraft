@@ -1146,8 +1146,9 @@
     ctx.clearRect(0, 0, canvas.width, canvas.height);
   }
 
-  function drawVisualizer() {
+  function drawVisualizer(checkPause) {
     if (!isRecording || !analyser) return;
+    if (checkPause()) return stopActiveRecording();
     const canvas = $("micCanvas");
     const ctx = canvas.getContext("2d");
     const data = new Uint8Array(analyser.frequencyBinCount);
@@ -1166,7 +1167,7 @@
       ctx.fillStyle = `rgba(129, 140, 248, ${0.4 + val * 0.6})`;
       ctx.fillRect(x, y, Math.max(3, barW - 3), h);
     }
-    rafId = requestAnimationFrame(drawVisualizer);
+    rafId = requestAnimationFrame(() => drawVisualizer(checkPause));
   }
 
   async function startRecording(mode) {
@@ -1201,7 +1202,11 @@
     // Update UI
     setMicUI(mode, true);
 
-    // Setup AudioContext visualizer for coach mode
+    const endpoint = mode === "coach" ? PracticeStudio.practiceEndpoint(
+      normalizeWords(correctionMode ? correctionWord : activeLessons[activeLessonIndex].phrase)
+    ) : null;
+    let pauseDetection = false;
+    // Use a longer audio window for pause detection than for the visualizer.
     if (mode === "coach") {
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -1210,7 +1215,15 @@
         analyser = audioCtx.createAnalyser();
         analyser.fftSize = 128;
         src.connect(analyser);
-        drawVisualizer();
+        const meter = audioCtx.createAnalyser();
+        src.connect(meter);
+        const samples = new Float32Array(meter.fftSize);
+        drawVisualizer(() => {
+          if (audioCtx.state !== "running") return false;
+          meter.getFloatTimeDomainData(samples);
+          return endpoint.audio(samples, performance.now());
+        });
+        pauseDetection = true;
       } catch (_) {}
     }
 
@@ -1257,16 +1270,22 @@
     // SpeechRecognition for transcription
     if (SpeechRecognitionAPI && !useWhisper()) {
       try {
-        recognition = createRecognition();
+        const session = recognition = createRecognition();
         recognition.interimResults = true;
-        recognition.continuous = mode !== "coach";
+        recognition.continuous = true;
 
         recognition.onresult = (event) => {
+          if (recognition !== session || !isRecording) return;
           let text = "";
           for (let i = 0; i < event.results.length; i++) {
             text += event.results[i][0].transcript + " ";
           }
           latestTranscript = text.trim();
+          if (endpoint && latestTranscript) {
+            const final = event.results[event.results.length - 1].isFinal;
+            if (endpoint.transcript(normalizeWords(latestTranscript), final) ||
+                (final && !pauseDetection)) stopActiveRecording();
+          }
         };
         recognition.onerror = () => {};
         recognition.start();
@@ -1311,7 +1330,7 @@
         ? '<rect x="7" y="7" width="10" height="10" rx="2"/>'
         : '<use href="#icon-mic"/>';
       $("recordingStatus").textContent = recording
-        ? (correctionMode ? `Repeat: "${correctionWord}"` : "Listening… tap again to finish")
+        ? (correctionMode ? `Repeat: "${correctionWord}"` : "Listening… tap to stop early")
         : "Processing…";
     } else if (mode === "shadow") {
       $("shadowRecordBtn").classList.toggle("recording", recording);

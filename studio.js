@@ -1,5 +1,26 @@
 ﻿// Review scheduling and activity data stay in the current language's state.
 const PracticeStudio = (() => {
+  // Each take has its own speech history. Whisper only returns text after stop.
+  function practiceEndpoint(target) {
+    let started, lastVoice, heard = false;
+    return {
+      transcript(words, final) {
+        if (!target.length || words.length < target.length) return false;
+        return final || target.every((word, i) => words[words.length - target.length + i] === word);
+      },
+      audio(samples, now) {
+        let power = 0;
+        for (const sample of samples) power += sample * sample;
+        if (power / samples.length > 0.015 ** 2) {
+          if (lastVoice === undefined || now - lastVoice > 150) started = now;
+          lastVoice = now;
+          if (now - started >= 90) heard = true;
+        }
+        return heard && now - lastVoice >= 1200;
+      }
+    };
+  }
+
   // Align target words with the transcript in order. A spoken token can earn credit once.
   function align(target, spoken, similarity) {
     const tokens = target.map(word => ({word, status:"miss"}));
@@ -454,6 +475,6 @@ const PracticeStudio = (() => {
     });
     return {dashboard,progress,lessonUI,clearTakes,take,stopMirror,due};
   }
-  return {mount,logAttempt,migrate,align};
+  return {mount,logAttempt,migrate,align,practiceEndpoint};
 })();
 if (typeof module !== "undefined") module.exports = PracticeStudio;

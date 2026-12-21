@@ -59,3 +59,30 @@ test("recent review storage is bounded without capping attempt totals", () => {
   assert.equal(state.review.length,150);
   assert.equal(state.attempts,165);
 });
+
+test("practice stops on a complete interim phrase or a full final attempt", () => {
+  const {practiceEndpoint} = require("../studio.js");
+  const take = practiceEndpoint(["go","go","now"]);
+  assert.equal(take.transcript(["go","now"],false),false);
+  assert.equal(take.transcript(["go","go"],true),false);
+  assert.equal(take.transcript(["go","go","no"],false),false);
+  assert.equal(take.transcript(["um","go","go","now"],false),true);
+  assert.equal(take.transcript(["go","go","no"],true),true);
+  assert.equal(practiceEndpoint(["hello"]).transcript(["hello"],false),true);
+});
+
+test("pause detection ignores initial silence, a click and short breaks", () => {
+  const {practiceEndpoint} = require("../studio.js");
+  const take = practiceEndpoint(["hello"]);
+  const quiet = [0,0], voice = [-0.06,0.05];
+  assert.equal(take.audio(quiet,2000),false);
+  take.audio(voice,2100);
+  assert.equal(take.audio(quiet,3500),false);
+  take.audio(voice,3600);
+  take.audio(voice,3700);
+  assert.equal(take.audio(quiet,4500),false);
+  take.audio(voice,4600);
+  assert.equal(take.audio(quiet,4900),false);
+  assert.equal(take.audio(quiet,5800),true);
+  assert.equal(practiceEndpoint(["next"]).audio(quiet,5900),false);
+});
