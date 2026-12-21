@@ -1,6 +1,6 @@
 # VoiceCraft
 
-[Start practicing](https://the-spsd.github.io/voiceCraft/) · This repository maintains the unified app. The former spoken-english-coach site redirects here.
+[Start practicing](https://thespsd.github.io/voiceCraft/) · This repository maintains the unified app. The former spoken-english-coach site redirects here.
 
 Choose a practice language above the daily goal. American English includes a full pronunciation course. Other languages use starter phrases, custom lists and AI lessons. Download on-device recognition models in language settings where the browser offers them. Voice playback depends on installed device voices. AI services still require connectivity. Set a goal of 3, 5, 10 or 15 scored attempts per day. Scores and preferences stay in this browser.
 
